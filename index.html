@@ -77,7 +77,44 @@
   #hint { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); color:var(--mute); font-size:12px; z-index:3; background:#0b1222cc; padding:5px 12px; border-radius:20px; border:1px solid var(--line); }
   #tooltip { position:fixed; pointer-events:none; z-index:7; background:#0f1629f5; border:1px solid var(--line); border-radius:10px; padding:8px 10px; max-width:300px; font-size:12.5px; display:none; }
   #tooltip b { display:block; font-size:13.5px; margin-bottom:2px; }
-  @media (max-width: 800px) { #legend { display:none; } #search { width:130px; } #top h1 { display:none; } }
+  .tw { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  body { overscroll-behavior:none; -webkit-tap-highlight-color:transparent; }
+  canvas { touch-action:none; }
+  @media (max-width: 800px) {
+    #top { padding:8px 8px 4px; padding-top:max(8px, env(safe-area-inset-top)); gap:6px; background:linear-gradient(#070b17f5 70%, #070b1700); }
+    #top h1 { display:none; }
+    #search { flex:1; min-width:0; width:auto; font-size:16px; padding:8px 10px; }
+    #top button { padding:8px 11px; font-size:15px; }
+    #top .lbl { display:none; }
+    #progress { width:100%; margin:0; font-size:11px; }
+    #bar { flex:1; width:auto; }
+    #legend { left:0; right:0; top:auto; bottom:0; width:auto; max-height:none; border-radius:0; border-width:1px 0 0; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); overflow:visible; background:#0b1222f2; }
+    #legend h3, #legend .keys { display:none; }
+    #lgList { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; }
+    #lgList::-webkit-scrollbar { display:none; }
+    .lg { flex:none; border:1px solid var(--line); border-radius:20px; padding:7px 12px; font-size:13px; white-space:nowrap; }
+    .lg .ct { margin-left:2px; }
+    #hint { bottom:calc(64px + env(safe-area-inset-bottom)); font-size:11.5px; width:max-content; max-width:92%; text-align:center; }
+    #tooltip { display:none !important; }
+    #panel { width:100%; border-left:0; }
+    #panel header { padding:14px 16px 10px; padding-top:max(14px, env(safe-area-inset-top)); }
+    #panel h2 { font-size:20px; padding-right:44px; }
+    #panel .body { padding:10px 16px 24px; font-size:15px; }
+    #panel .close { padding:8px 13px; font-size:16px; top:max(10px, env(safe-area-inset-top)); }
+    .nav { padding:10px 12px calc(10px + env(safe-area-inset-bottom)); }
+    .nav button { padding:10px 18px; }
+    .chip { font-size:13px; padding:6px 11px; }
+    .mast button { flex:1; padding:10px 6px; }
+    .card { padding:11px 12px; }
+    .overlay { padding:0; align-items:stretch; }
+    .box { max-height:none; height:100%; border-radius:0; border:0; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); padding-top:max(18px, env(safe-area-inset-top)); }
+    .box h2 { padding-right:44px; font-size:19px; }
+    .box .close { padding:8px 13px; font-size:16px; }
+    .fc { min-height:260px; padding:16px; }
+    .fc .fq { font-size:17px; }
+    .fc .fa { font-size:15px; }
+    .row button { flex:1; padding:13px 8px; font-size:15px; }
+  }
 </style>
 </head>
 <body>
@@ -86,10 +123,10 @@
 <div id="top">
   <h1>✦ Conflict, Conflict Resolution &amp; <span>Peace</span></h1>
   <input id="search" placeholder="Search topics, theorists, cases…  (/)">
-  <button id="btnPath" title="Walk the topics in course order">▶ Study path</button>
-  <button id="btnCards" title="Flashcards from the selected units">🃏 Flashcards</button>
-  <button id="btnEssay" title="Long-answer practice">✍ Essay practice</button>
-  <button id="btnFit" title="Reset view">⤢ Fit</button>
+  <button id="btnPath" title="Walk the topics in course order" aria-label="Study path">▶<span class="lbl"> Study path</span></button>
+  <button id="btnCards" title="Flashcards from the selected units" aria-label="Flashcards">🃏<span class="lbl"> Flashcards</span></button>
+  <button id="btnEssay" title="Long-answer practice" aria-label="Essay practice">✍<span class="lbl"> Essay practice</span></button>
+  <button id="btnFit" title="Reset view" aria-label="Reset view">⤢<span class="lbl"> Fit</span></button>
   <div id="progress"><span id="ptxt"></span><div id="bar"></div></div>
 </div>
 
@@ -985,7 +1022,10 @@ const ESSAYS = [
   // ---------- layout ----------
   const ring = ['F','T','D','M','I','B','U','H','R','L'];
   const anchors = {}; const R = 820;
-  ring.forEach((g, k) => { const a = -Math.PI/2 + k / ring.length * Math.PI * 2; anchors[g] = { x: Math.cos(a) * R * 1.25, y: Math.sin(a) * R }; });
+  // portrait phones get a tall ellipse so the graph fills the screen
+  const portrait = innerHeight > innerWidth * 1.15;
+  const rx = portrait ? R * .6 : R * 1.25, ry = portrait ? R * 1.35 : R;
+  ring.forEach((g, k) => { const a = -Math.PI/2 + k / ring.length * Math.PI * 2; anchors[g] = { x: Math.cos(a) * rx, y: Math.sin(a) * ry }; });
   anchors.C = { x: 0, y: 0 };
   NODES.forEach(n => {
     const a = anchors[n.g]; n.x = a.x + (Math.random() - .5) * 200; n.y = a.y + (Math.random() - .5) * 200; n.vx = 0; n.vy = 0;
@@ -1021,13 +1061,16 @@ const ESSAYS = [
   function fit(nodes = NODES) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     nodes.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
-    const leftPad = innerWidth > 800 ? 250 : 20, rightPad = panelOpen() ? Math.min(480, W) : 20;
-    const aw = W - leftPad - rightPad, ah = H - 120;
-    camT.s = Math.min(1.6, Math.min(aw / (x1 - x0 + 160), ah / (y1 - y0 + 160)));
-    camT.x = (x0 + x1) / 2 - (leftPad - rightPad) / 2 / camT.s; camT.y = (y0 + y1) / 2 - 20 / camT.s;
+    const mob = W <= 800;
+    const leftPad = mob ? 10 : 250, rightPad = (!mob && panelOpen()) ? Math.min(480, W) : 12;
+    const topPad = document.getElementById('top').getBoundingClientRect().bottom + 4;
+    const botPad = mob ? document.getElementById('legend').getBoundingClientRect().height + 8 : 20;
+    const aw = W - leftPad - rightPad, ah = H - topPad - botPad, m = mob ? 110 : 160;
+    camT.s = Math.min(1.6, Math.min(aw / (x1 - x0 + m), ah / (y1 - y0 + m)));
+    camT.x = (x0 + x1) / 2 - (leftPad - rightPad) / 2 / camT.s; camT.y = (y0 + y1) / 2 - (topPad - botPad) / 2 / camT.s;
   }
   function focusNode(n) {
-    const rightPad = panelOpen() ? Math.min(480, W) : 0;
+    const rightPad = (W > 800 && panelOpen()) ? Math.min(480, W) : 0;
     camT.s = Math.max(camT.s, 0.95); camT.x = n.x + rightPad / 2 / camT.s; camT.y = n.y;
   }
 
@@ -1063,7 +1106,8 @@ const ESSAYS = [
     groupKeys.forEach(gk => { const ns = NODES.filter(n => n.g === gk); let cx = 0, cy = 0, my = 1e9; ns.forEach(n => { cx += n.x; cy += n.y; my = Math.min(my, n.y); }); cx /= ns.length; cy /= ns.length;
       const [sx, sy] = toScreen(cx, gk === 'C' ? cy : my - 55); const dim = (focusGroup && focusGroup !== gk) || matches;
       ctx.font = `600 ${Math.max(11, Math.min(22, 26 * cam.s))}px Segoe UI, system-ui`; ctx.fillStyle = hexA(GROUPS[gk].color, dim ? .12 : gk === 'C' ? .22 : .5);
-      ctx.fillText(GROUPS[gk].name.toUpperCase(), sx, gk === 'C' ? sy + 175 * cam.s : sy); });
+      const txt = (W <= 800 ? GROUPS[gk].short : GROUPS[gk].name).toUpperCase(); const hw = ctx.measureText(txt).width / 2 + 6;
+      ctx.fillText(txt, Math.max(hw, Math.min(W - hw, sx)), gk === 'C' ? sy + 175 * cam.s : sy); });
 
     // edges
     EDGES.forEach(e => { const a = byId[e[0]], b = byId[e[1]]; if (!a || !b) return;
@@ -1093,18 +1137,38 @@ const ESSAYS = [
   }
 
   // ---------- interaction ----------
-  function pick(sx, sy) { let best = null, bd = 1e9; NODES.forEach(n => { const [x, y] = toScreen(n.x, n.y); const d = Math.hypot(x - sx, y - sy); const r = n.r * Math.max(.55, Math.min(1.5, cam.s * 1.4)) + 6; if (d < r && d < bd) { bd = d; best = n; } }); return best; }
-  let down = null; const tip = document.getElementById('tooltip');
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const n = pick(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, cx: camT.x, cy: camT.y, n, moved: false }; if (n) { drag = n; } cv.classList.add('dragging'); });
+  function pick(sx, sy, pad = 6) { let best = null, bd = 1e9; NODES.forEach(n => { const [x, y] = toScreen(n.x, n.y); const d = Math.hypot(x - sx, y - sy); const r = n.r * Math.max(.55, Math.min(1.5, cam.s * 1.4)) + pad; if (d < r && d < bd) { bd = d; best = n; } }); return best; }
+  let down = null, pinch = null; const pts = new Map(); const tip = document.getElementById('tooltip');
+  const clampS = s => Math.max(.12, Math.min(3, s));
+  function startPinch() { const [a, b] = [...pts.values()]; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; const [wx, wy] = toWorld(mx, my);
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: cam.s, wx, wy }; down = null; drag = null; }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); document.getElementById('hint').style.display = 'none'; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { startPinch(); return; } if (pts.size > 2) return;
+    const touch = e.pointerType !== 'mouse'; const n = pick(e.clientX, e.clientY, touch ? 18 : 6);
+    down = { x: e.clientX, y: e.clientY, cx: camT.x, cy: camT.y, n, moved: false, touch };
+    if (n && !touch) drag = n; // on touch screens, dragging pans; tapping opens
+    cv.classList.add('dragging'); });
   cv.addEventListener('pointermove', e => {
-    if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 4) down.moved = true;
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size >= 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      camT.s = clampS(pinch.s * d / pinch.d); camT.x = pinch.wx - (mx - W / 2) / camT.s; camT.y = pinch.wy - (my - H / 2) / camT.s; Object.assign(cam, camT); return; }
+    if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > (down.touch ? 10 : 4)) down.moved = true;
       if (drag && down.moved) { const [wx, wy] = toWorld(e.clientX, e.clientY); drag.x = wx; drag.y = wy; alpha = Math.max(alpha, .3); }
       else if (!drag) { camT.x = down.cx - dx / cam.s; camT.y = down.cy - dy / cam.s; cam.x = camT.x; cam.y = camT.y; }
       tip.style.display = 'none'; return; }
+    if (e.pointerType !== 'mouse') return; // no hover on touch
     const n = pick(e.clientX, e.clientY); hover = n; cv.style.cursor = n ? 'pointer' : 'grab';
     if (n) { tip.innerHTML = `<b style="color:${n.col}">${n.l}</b>${n.s}`; tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, W - 310) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; } else tip.style.display = 'none';
   });
-  cv.addEventListener('pointerup', e => { cv.classList.remove('dragging'); if (down && !down.moved) { const n = pick(e.clientX, e.clientY); if (n) openNode(n); else if (sel) { closePanel(); } } drag = null; down = null; });
+  function endPointer(e, cancelled) { pts.delete(e.pointerId);
+    if (pinch) { if (pts.size < 2) pinch = null; down = null; drag = null; if (!pts.size) cv.classList.remove('dragging'); return; }
+    cv.classList.remove('dragging');
+    if (!cancelled && down && !down.moved) { const n = pick(e.clientX, e.clientY, down.touch ? 18 : 6); if (n) openNode(n); else if (sel) { closePanel(); } }
+    drag = null; down = null; }
+  cv.addEventListener('pointerup', e => endPointer(e, false));
+  cv.addEventListener('pointercancel', e => endPointer(e, true));
+  addEventListener('resize', () => { if (!sel) fit(focusGroup ? NODES.filter(n => n.g === focusGroup) : NODES); });
+  if (matchMedia('(pointer: coarse)').matches) document.getElementById('hint').textContent = 'Tap a star for notes · pinch to zoom · swipe the bar below to pick a unit';
   cv.addEventListener('pointerleave', () => { hover = null; tip.style.display = 'none'; });
   cv.addEventListener('wheel', e => { e.preventDefault(); const [wx, wy] = toWorld(e.clientX, e.clientY); const f = Math.exp(-e.deltaY * 0.0015);
     camT.s = Math.max(.15, Math.min(3, camT.s * f)); camT.x = wx - (e.clientX - W / 2) / camT.s; camT.y = wy - (e.clientY - H / 2) / camT.s; }, { passive: false });
@@ -1119,7 +1183,7 @@ const ESSAYS = [
     document.getElementById('pSum').textContent = n.s;
     let h = '';
     if (n.p && n.p.length) h += `<div class="sec">Key points</div><ul>${n.p.map(p => `<li>${p}</li>`).join('')}</ul>`;
-    if (n.tb) h += `<div class="sec">At a glance</div>${n.tb}`;
+    if (n.tb) h += `<div class="sec">At a glance</div><div class="tw">${n.tb}</div>`;
     if (n.ex) h += `<div class="sec">Exam angle</div><div class="tip">★ ${n.ex}</div>`;
     const cases = n.nb.filter(m => m.g === 'C' && n.g !== 'C'), rel = n.nb.filter(m => !(m.g === 'C' && n.g !== 'C'));
     const lbl = m => { const e = EDGES.find(e => (e[0] === n.id && e[1] === m.id) || (e[1] === n.id && e[0] === m.id)); return e && e[2] ? ` <span style="color:var(--mute);font-size:11px">(${e[2]})</span>` : ''; };
@@ -1138,8 +1202,14 @@ const ESSAYS = [
     body.querySelectorAll('.mast button').forEach(b => b.onclick = () => setM(n.id, +b.dataset.m));
     document.getElementById('pPos').textContent = `${n.i + 1} / ${order.length}`;
   }
-  function openNode(n) { sel = n; panel.classList.add('open'); renderPanel(n); focusNode(n); document.getElementById('hint').style.display = 'none'; }
-  function closePanel() { sel = null; panel.classList.remove('open'); }
+  // phone back button closes the open panel / overlay instead of leaving the site
+  let hist = false;
+  function pushHist() { if (!hist) { history.pushState({ ui: 1 }, ''); hist = true; } }
+  function hideAll() { document.querySelectorAll('.overlay.open').forEach(o => o.classList.remove('open')); sel = null; panel.classList.remove('open'); }
+  addEventListener('popstate', () => { hist = false; hideAll(); });
+  function closeUI() { if (hist) history.back(); else hideAll(); }
+  function openNode(n) { pushHist(); sel = n; panel.classList.add('open'); renderPanel(n); focusNode(n); document.getElementById('hint').style.display = 'none'; }
+  function closePanel() { closeUI(); }
   document.getElementById('pClose').onclick = closePanel;
   document.getElementById('pPrev').onclick = () => sel && openNode(order[(sel.i - 1 + order.length) % order.length]);
   document.getElementById('pNext').onclick = () => sel && openNode(order[(sel.i + 1) % order.length]);
@@ -1164,7 +1234,7 @@ const ESSAYS = [
     if (e.key === 'Escape') { sIn.value = ''; matches = null; sIn.blur(); } });
   addEventListener('keydown', e => { if (document.activeElement === sIn) return;
     if (e.key === '/') { e.preventDefault(); sIn.focus(); }
-    if (e.key === 'Escape') { document.querySelectorAll('.overlay.open').forEach(o => o.classList.remove('open')); closePanel(); }
+    if (e.key === 'Escape') closeUI();
     if (sel && e.key === 'ArrowRight') document.getElementById('pNext').click();
     if (sel && e.key === 'ArrowLeft') document.getElementById('pPrev').click(); });
 
@@ -1174,7 +1244,7 @@ const ESSAYS = [
     deck = []; NODES.forEach(n => { if (focusGroup && n.g !== focusGroup) return; if (weak && M[n.id] === 2) return; (n.q || []).forEach(q => deck.push({ n, q })); });
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
     di = 0; stats = { y: 0, n: 0 };
-    document.getElementById('fcScope').textContent = focusGroup ? `Scope: ${GROUPS[focusGroup].name}` : 'Scope: all units (focus a constellation on the left to narrow)';
+    document.getElementById('fcScope').textContent = focusGroup ? `Scope: ${GROUPS[focusGroup].name}` : 'Scope: all units (pick a unit in the unit list first to narrow it)';
     showCard(); }
   function showCard() {
     const fc = document.getElementById('fc'); fc.classList.remove('show'); const btns = document.getElementById('fcBtns');
@@ -1193,7 +1263,7 @@ const ESSAYS = [
   function grade(ok) { const n = deck[di].n; if (ok) { stats.y++; setM(n.id, Math.min(2, (M[n.id] || 0) + 1)); } else { stats.n++; setM(n.id, 1); } renderLegend(); di++; showCard(); }
   document.getElementById('fc').onclick = reveal;
   document.getElementById('fcWeak').onchange = buildDeck;
-  document.getElementById('btnCards').onclick = () => { ov.classList.add('open'); buildDeck(); };
+  document.getElementById('btnCards').onclick = () => { pushHist(); ov.classList.add('open'); buildDeck(); };
   addEventListener('keydown', e => { if (!ov.classList.contains('open')) return; const shown = document.getElementById('fc').classList.contains('show');
     if (e.key === ' ') { e.preventDefault(); reveal(); } if (shown && e.key === '1') grade(false); if (shown && e.key === '2') grade(true); });
 
@@ -1202,9 +1272,9 @@ const ESSAYS = [
   document.getElementById('essayList').innerHTML = ESSAYS.map((es, i) => `<div class="essay"><div class="eq">${i + 1}. ${es.q}</div><div class="eo"><div class="sec">Model outline</div><ol>${es.o.map(o => `<li>${o}</li>`).join('')}</ol><div class="sec">Revise</div><div class="chips">${es.n.map(id => chip(byId[id])).join('')}</div></div></div>`).join('');
   ovE.querySelectorAll('.eq').forEach(q => q.onclick = () => q.parentElement.classList.toggle('show'));
   ovE.querySelectorAll('.chip').forEach(c => c.onclick = () => { ovE.classList.remove('open'); openNode(byId[c.dataset.id]); });
-  document.getElementById('btnEssay').onclick = () => ovE.classList.add('open');
-  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.overlay').classList.remove('open'));
-  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+  document.getElementById('btnEssay').onclick = () => { pushHist(); ovE.classList.add('open'); };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeUI);
+  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) closeUI(); }));
 
   renderLegend(); updateProgress(); fit(); Object.assign(cam, camT);
   requestAnimationFrame(draw);
