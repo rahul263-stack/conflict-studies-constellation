@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conflict, Conflict Resolution & Peace — Study Constellation</title>
+<style>
+  :root { --bg:#070b17; --panel:#0f1629f2; --line:#24304d; --text:#e6ecf7; --mute:#8fa0bf; --acc:#ffd166; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; overflow:hidden; }
+  canvas { position:fixed; inset:0; display:block; cursor:grab; }
+  canvas.dragging { cursor:grabbing; }
+  button { font:inherit; color:inherit; background:#18213a; border:1px solid var(--line); border-radius:8px; padding:6px 11px; cursor:pointer; }
+  button:hover { border-color:#4a5a85; background:#1e2946; }
+  button.on { background:var(--acc); color:#111; border-color:var(--acc); font-weight:600; }
+
+  #top { position:fixed; top:0; left:0; right:0; display:flex; gap:10px; align-items:center; padding:10px 14px; background:linear-gradient(#070b17ee,#070b1700); z-index:5; flex-wrap:wrap; }
+  #top h1 { font-size:15px; margin:0 8px 0 0; letter-spacing:.3px; white-space:nowrap; }
+  #top h1 span { color:var(--acc); }
+  #search { background:#111a30; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:7px 10px; width:220px; outline:none; }
+  #search:focus { border-color:var(--acc); }
+  #progress { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--mute); font-size:12px; }
+  #bar { width:140px; height:8px; background:#1b2440; border-radius:6px; overflow:hidden; display:flex; }
+  #bar i { display:block; height:100%; }
+
+  #legend { position:fixed; left:12px; top:64px; z-index:4; background:#0b1222d9; border:1px solid var(--line); border-radius:12px; padding:10px; width:232px; max-height:calc(100% - 80px); overflow:auto; }
+  #legend h3 { margin:0 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--mute); }
+  .lg { display:flex; align-items:center; gap:8px; padding:4px 6px; border-radius:6px; cursor:pointer; font-size:12.5px; }
+  .lg:hover { background:#18213a; }
+  .lg.on { background:#1e2946; outline:1px solid #3c4b73; }
+  .lg .dot { width:10px; height:10px; border-radius:50%; flex:none; box-shadow:0 0 8px currentColor; }
+  .lg .ct { margin-left:auto; color:var(--mute); font-size:11px; }
+  .keys { margin-top:10px; font-size:11.5px; color:var(--mute); border-top:1px solid var(--line); padding-top:8px; }
+  .keys div { display:flex; align-items:center; gap:7px; margin:3px 0; }
+  .ring { width:11px; height:11px; border-radius:50%; border:2px solid; display:inline-block; }
+
+  #panel { position:fixed; top:0; right:0; bottom:0; width:min(480px,100%); background:var(--panel); border-left:1px solid var(--line); z-index:6; transform:translateX(100%); transition:transform .28s ease; display:flex; flex-direction:column; backdrop-filter:blur(6px); }
+  #panel.open { transform:none; }
+  #panel header { padding:16px 18px 10px; border-bottom:1px solid var(--line); }
+  #panel .crumbs { display:flex; gap:6px; align-items:center; font-size:11px; color:var(--mute); text-transform:uppercase; letter-spacing:.8px; }
+  #panel .crumbs b { padding:2px 7px; border-radius:20px; color:#0b0f1c; }
+  #panel h2 { margin:6px 0 4px; font-size:21px; line-height:1.25; }
+  #panel .sum { color:#cfd9ec; margin:0; font-size:14.5px; }
+  #panel .body { padding:12px 18px 20px; overflow:auto; flex:1; }
+  #panel .close { position:absolute; right:12px; top:12px; padding:3px 9px; }
+  .sec { margin:14px 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--mute); }
+  .body ul { margin:0; padding-left:18px; } .body li { margin:5px 0; }
+  .body b { color:#fff; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; margin:4px 0; }
+  th, td { border:1px solid #2a3758; padding:5px 7px; text-align:left; vertical-align:top; }
+  th { background:#18213a; color:#fff; }
+  .tip { background:#2a2310; border:1px solid #6b5520; border-radius:10px; padding:9px 11px; color:#ffe6a6; font-size:13px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:20px; border:1px solid; cursor:pointer; background:#0d1426; }
+  .chip:hover { filter:brightness(1.3); }
+  .card { border:1px solid var(--line); border-radius:10px; padding:9px 11px; margin:7px 0; background:#0d1426; }
+  .card .a { display:none; margin-top:7px; color:#bfe9d4; border-top:1px dashed #2a3758; padding-top:7px; }
+  .card.show .a { display:block; }
+  .card .qq { cursor:pointer; } .card .qq:before { content:"Q  "; color:var(--acc); font-weight:700; }
+  .mast { display:flex; gap:6px; margin-top:6px; }
+  .nav { display:flex; justify-content:space-between; gap:8px; padding:10px 18px; border-top:1px solid var(--line); }
+
+  .overlay { position:fixed; inset:0; background:#050811e6; z-index:8; display:none; align-items:center; justify-content:center; padding:20px; }
+  .overlay.open { display:flex; }
+  .box { width:min(720px,100%); max-height:92vh; overflow:auto; background:#0f1629; border:1px solid var(--line); border-radius:16px; padding:22px 24px; position:relative; }
+  .box .close { position:absolute; right:14px; top:14px; }
+  .fc { min-height:220px; display:flex; flex-direction:column; justify-content:center; text-align:center; padding:20px; border-radius:14px; border:1px solid var(--line); background:radial-gradient(circle at 50% 0%, #1b2547, #0d1426); margin:12px 0; }
+  .fc .fq { font-size:20px; line-height:1.4; }
+  .fc .fa { font-size:16px; color:#bfe9d4; margin-top:16px; display:none; }
+  .fc.show .fa { display:block; }
+  .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .meta { color:var(--mute); font-size:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .essay { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:10px 0; background:#0d1426; }
+  .essay .eq { font-weight:600; cursor:pointer; }
+  .essay .eo { display:none; margin-top:8px; }
+  .essay.show .eo { display:block; }
+  #hint { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); color:var(--mute); font-size:12px; z-index:3; background:#0b1222cc; padding:5px 12px; border-radius:20px; border:1px solid var(--line); }
+  #tooltip { position:fixed; pointer-events:none; z-index:7; background:#0f1629f5; border:1px solid var(--line); border-radius:10px; padding:8px 10px; max-width:300px; font-size:12.5px; display:none; }
+  #tooltip b { display:block; font-size:13.5px; margin-bottom:2px; }
+  @media (max-width: 800px) { #legend { display:none; } #search { width:130px; } #top h1 { display:none; } }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top">
+  <h1>✦ Conflict, Conflict Resolution &amp; <span>Peace</span></h1>
+  <input id="search" placeholder="Search topics, theorists, cases…  (/)">
+  <button id="btnPath" title="Walk the topics in course order">▶ Study path</button>
+  <button id="btnCards" title="Flashcards from the selected units">🃏 Flashcards</button>
+  <button id="btnEssay" title="Long-answer practice">✍ Essay practice</button>
+  <button id="btnFit" title="Reset view">⤢ Fit</button>
+  <div id="progress"><span id="ptxt"></span><div id="bar"></div></div>
+</div>
+
+<div id="legend">
+  <h3>Constellations (click to focus)</h3>
+  <div id="lgList"></div>
+  <div class="keys">
+    <div><span class="ring" style="border-color:#2ee6a8"></span> Mastered</div>
+    <div><span class="ring" style="border-color:#ffb020"></span> Shaky — revise</div>
+    <div><span class="ring" style="border-color:#55617d"></span> Not yet studied</div>
+    <div>✦ star-shaped = case study</div>
+    <div style="margin-top:6px">Drag to pan · scroll to zoom · drag a star to move it · click a star for notes</div>
+  </div>
+</div>
+
+<aside id="panel">
+  <button class="close" id="pClose">✕</button>
+  <header>
+    <div class="crumbs" id="pCrumbs"></div>
+    <h2 id="pTitle"></h2>
+    <p class="sum" id="pSum"></p>
+  </header>
+  <div class="body" id="pBody"></div>
+  <div class="nav"><button id="pPrev">← Prev</button><span id="pPos" style="color:var(--mute);font-size:12px;align-self:center"></span><button id="pNext">Next →</button></div>
+</aside>
+
+<div class="overlay" id="ovCards"><div class="box">
+  <button class="close" data-close>✕</button>
+  <h2 style="margin:0 0 4px">🃏 Flashcards</h2>
+  <div class="meta"><span id="fcScope"></span><label><input type="checkbox" id="fcWeak"> only cards not yet mastered</label></div>
+  <div class="fc" id="fc"><div class="fq" id="fcQ"></div><div class="fa" id="fcA"></div></div>
+  <div class="row" id="fcBtns"></div>
+  <div class="meta" style="margin-top:12px"><span id="fcCount"></span><a href="#" id="fcOpen" style="color:var(--acc)">open the note for this card →</a></div>
+</div></div>
+
+<div class="overlay" id="ovEssay"><div class="box">
+  <button class="close" data-close>✕</button>
+  <h2 style="margin:0 0 4px">✍ Essay & long-answer practice</h2>
+  <p class="meta" style="display:block">Try writing a 5-minute outline yourself first, then click a question to reveal a model outline. Chips jump to the notes you need.</p>
+  <div id="essayList"></div>
+</div></div>
+
+<div id="tooltip"></div>
+<div id="hint">Click any star to open its notes · Use “Study path” to go through everything in order</div>
+
+<script>
+// ===== Conflict, Conflict Resolution & Peace — study constellation data =====
+// g = group (unit), t = type (concept | theorist | tool | framework | case | method)
+// ex = exam tip
+// s = one-line summary, p = key points, tb = optional HTML table, ex = exam tip, q = flashcards [Q, A]
+
+const GROUPS = {
+  F: { name: "Meaning of Conflict & Peace", short: "Foundations", color: "#ffd166", src: "Peace & Conflict: Meaning and Nature (PPTX) + Lecture 1" },
+  T: { name: "1.2 Typologies of Conflict", short: "1.2 Typologies", color: "#ff6b8a", src: "Unit1.2_Slides" },
+  D: { name: "1.3 Conflict Dynamics", short: "1.3 Dynamics", color: "#ff9f43", src: "Referenced in Lecture 1 & Units 1.4/2.1 (no separate deck provided)" },
+  M: { name: "1.4 Mapping Tools", short: "1.4 Mapping", color: "#2ee6a8", src: "Unit1.4_Slides" },
+  I: { name: "2.1 Management · Resolution · Transformation", short: "2.1 Interventions", color: "#4cc9f0", src: "Unit2.1-2.2_Slides" },
+  B: { name: "2.2 Peacebuilding", short: "2.2 Peacebuilding", color: "#b5e655", src: "Unit2.1-2.2_Slides" },
+  U: { name: "2.3 UN Peace Operations", short: "2.3 UN Ops", color: "#7b8cff", src: "Peacemaking_Peacekeeping_Peace_Enforcement_Lecture-2" },
+  H: { name: "Unit III Classical Theories", short: "III Theories", color: "#c77dff", src: "Lecture 1 overview (preview only)" },
+  R: { name: "Unit IV Frameworks", short: "IV Frameworks", color: "#ff7ce5", src: "Lecture 1 overview (preview only)" },
+  C: { name: "Case Atlas", short: "Cases", color: "#e8eef7", src: "All decks" },
+  L: { name: "Literature Review (Research Skills)", short: "Lit Review", color: "#9fb3c8", src: "Review of Literature in Conflict Studies" },
+};
+
+const NODES = [
+  // ───────────── FOUNDATIONS ─────────────
+  { id: "conflict", l: "CONFLICT", g: "F", t: "concept", hub: true,
+    s: "A social phenomenon of incompatible goals, values or interests between two or more parties, with actual or perceived opposition.",
+    p: [
+      "<b>Course synthesis definition:</b> social phenomenon · incompatible goals/values/interests · two or more parties · <i>actual or perceived</i> opposition.",
+      "‘Perceived’ matters: incompatibility can be believed even when not objectively present.",
+      "Conflict is a <b>process</b>, not a thing — it evolves, escalates, transforms (Galtung).",
+      "Three key points: (1) often <b>latent before manifest</b>; (2) not random — identifiable causes, patterns, dynamics; (3) <b>how we define it shapes how we respond</b>.",
+      "Field emerged mid-20th c. (post-WWII, nuclear age); distinct from IR by its <b>dual focus on causes AND interventions</b>.",
+    ],
+    ex: "Open any essay by contrasting Coser (zero-sum) → Boulding (incompatibility) → Galtung (process), then land on the synthesis definition.",
+    q: [["Give the course's synthesis definition of conflict.", "A social phenomenon involving incompatible goals, values or interests between two or more parties, characterised by actual or perceived opposition in achieving desired outcomes."],
+        ["Why does it matter how we define conflict?", "If defined only as violence, responses focus only on stopping violence; if seen as a complex social process, responses become more sophisticated (address roots, relationships)."]] },
+
+  { id: "peace", l: "PEACE", g: "F", t: "concept", hub: true,
+    s: "From ‘absence of war’ (narrow) to justice, wellbeing, relationships and an ongoing process (broad).",
+    p: [
+      "<b>Narrow/traditional:</b> peace = absence of war / ‘no fighting’ (focuses only on direct violence).",
+      "<b>Broad:</b> presence of justice, law, institutions, flourishing (Wright, Deutsch, Galtung's positive peace).",
+      "Peace is <b>not culturally neutral</b> — Ubuntu, Ahimsa, Sulh, He.",
+      "Shift from peace as <b>outcome</b> (treaty signed) to peace as <b>process</b> (Lederach: a journey).",
+      "Sustainable peace = Security + Welfare + Representation + Truth & reconciliation.",
+    ],
+    ex: "Key takeaway #2: ‘Peace is more than the absence of war.’ Always pair negative/positive peace with a case (South Africa, Versailles vs Marshall Plan).",
+    q: [["What is the narrow conception of peace and why is it ‘narrow’?", "Peace as the absence of war / no fighting — narrow because it only looks at direct violence and ignores the conditions (justice, equality) needed for durable peace."]] },
+
+  { id: "coser", l: "Coser (1956)", g: "F", t: "theorist",
+    s: "Conflict = a struggle over values and scarce status, power and resources, aiming to neutralise, injure or eliminate rivals.",
+    p: [
+      "Key terms: struggle · values · scarce resources · neutralise.",
+      "Represents the <b>traditional / zero-sum</b> understanding.",
+      "BUT Coser also wrote on the <b>positive functions</b> of conflict (see ‘Functions of Conflict’).",
+    ],
+    q: [["Coser's 1956 definition of conflict?", "A struggle over values and claims to scarce status, power and resources in which the aims of the opponents are to neutralise, injure or eliminate their rivals (zero-sum view)."]] },
+
+  { id: "boulding", l: "Boulding (1962)", g: "F", t: "theorist",
+    s: "Conflict exists when parties' positions are incompatible — they cannot all be achieved simultaneously.",
+    p: [
+      "Emphasis on <b>incompatibility</b>, not elimination.",
+      "Opens space for <b>creative solutions</b> that make seemingly incompatible positions compatible (→ PIN onion, Camp David).",
+    ],
+    q: [["How does Boulding's definition differ from Coser's?", "Boulding stresses incompatibility of positions rather than the aim to eliminate rivals — which opens room for creative solutions."]] },
+
+  { id: "galtung_process", l: "Galtung: Conflict as Process", g: "F", t: "theorist",
+    s: "Conflict is a dynamic process in which structure, attitudes and behaviour constantly change and influence one another (1996).",
+    p: [
+      "Conflict is a process, not simply a thing or a state.",
+      "This is the theoretical root of the <b>ABC Triangle</b>.",
+      "Galtung also gives: violence triangle (direct/structural/cultural), negative vs positive peace, and coined peacekeeping/peacemaking/peacebuilding (1975).",
+    ],
+    q: [["Galtung's 1996 definition of conflict?", "A dynamic process in which structure (contradiction), attitudes and behaviour are constantly changing and influencing one another."]] },
+
+  { id: "neutral", l: "Conflict is Ontologically Neutral", g: "F", t: "concept",
+    s: "Conflict is neither good nor bad — outcome depends on how it is managed and channelled.",
+    p: [
+      "A normal feature of social life.",
+      "Can challenge power structures and drive <b>social transformation</b>.",
+      "Examples: abolition of slavery, women's suffrage, US civil rights movement, end of apartheid.",
+      "Key point: major social advances can emerge <i>through</i> conflict.",
+    ],
+    q: [["What does ‘conflict is ontologically neutral’ mean?", "Conflict is neither inherently good nor bad; whether it becomes constructive or destructive depends on how it is managed and channelled."]] },
+
+  { id: "levels", l: "Levels of Conflict", g: "F", t: "concept",
+    s: "Micro (interpersonal) · Meso (community/group) · Macro (interstate, civil war) — usually overlapping.",
+    p: [
+      "<b>Micro:</b> interpersonal, family, workplace.",
+      "<b>Meso:</b> community disputes, organisational, inter-group tensions.",
+      "<b>Macro:</b> interstate wars, civil wars, large-scale international conflicts.",
+      "Lecture 1 version: Interpersonal / Intra-state / Inter-state / Transnational.",
+      "Syria shows all levels at once: individual grievance → sectarian society → regional proxies → US–Russia rivalry.",
+    ],
+    ex: "Rwanda lesson: conflict operates at individual, group, national, international levels simultaneously — rarely reducible to one cause.",
+    q: [["Name the three levels of conflict with an example of each.", "Micro (workplace dispute), Meso (community/inter-group tension), Macro (interstate or civil war). Syria illustrates overlap across levels."]] },
+
+  { id: "issues", l: "Conflict by Nature of Issues", g: "F", t: "concept",
+    s: "Identity (Basque) · Material (Colorado River water) · Governance (Hong Kong).",
+    p: [
+      "<b>Identity:</b> ethnic, religious, linguistic, cultural — e.g. Basque separatism.",
+      "<b>Material:</b> water, oil, land, economic distribution — e.g. Colorado River basin water rights.",
+      "<b>Governance:</b> participation, representation, autonomy, self-determination — e.g. Hong Kong protests.",
+      "Typologies matter: different types → different causes, dynamics, and remedies.",
+    ],
+    q: [["Three types of conflict by nature of issues + example?", "Identity (Basque separatism), Material (Colorado River water rights), Governance (Hong Kong protests)."]] },
+
+  { id: "greed", l: "Greed vs Grievance", g: "F", t: "concept",
+    s: "Are civil wars driven by injustice (grievance) or by economic opportunity from violence (greed)? — Collier & Hoeffler.",
+    p: [
+      "<b>Grievance:</b> legitimate complaints — injustice, inequality, oppression, denial of rights → respond by addressing injustice.",
+      "<b>Greed:</b> opportunities from violence — smuggling, lootable resources → respond by changing economic incentives.",
+      "Collier & Hoeffler: influential but <b>methodologically contested</b> — not a settled finding.",
+      "Lecture verdict: a <b>false dichotomy</b> — grievance and opportunity interact; study how in specific contexts.",
+    ],
+    ex: "A classic ‘debate’ to organise a literature review around (Lit Review → mapping theoretical debates).",
+    q: [["Why does the greed vs grievance debate matter for policy?", "Different explanations imply different responses: grievance → fix underlying injustice; greed → change economic incentives. The lecture calls it a false dichotomy — both interact."]] },
+
+  { id: "ucdp", l: "UCDP Intensity Categories", g: "F", t: "tool",
+    s: "Minor armed conflict 25–999 battle deaths/yr; War ≥1,000/yr.",
+    p: [
+      "<b>Minor armed conflict:</b> 25–999 battle deaths per year.",
+      "<b>War:</b> 1,000+ battle deaths per year.",
+      "<b>Interstate:</b> between governments of different states.",
+      "<b>Intrastate:</b> government vs non-state actors in the same state.",
+      "<b>Internationalised intrastate:</b> internal conflict with foreign military intervention (e.g. Syria).",
+    ],
+    q: [["UCDP thresholds for minor armed conflict and war?", "Minor armed conflict: 25–999 battle deaths per year; War: 1,000 or more battle deaths per year."],
+        ["What is an internationalised intrastate conflict?", "An internal conflict (government vs non-state actor) involving foreign military intervention."]] },
+
+  { id: "latent", l: "Latent vs Manifest Conflict", g: "F", t: "concept",
+    s: "Most conflicts are latent (hidden tensions) before they become manifest (open confrontation).",
+    p: [
+      "<b>Latent:</b> underlying tensions, structural contradictions, incompatible interests below the surface.",
+      "<b>Manifest:</b> openly expressed or escalated into visible confrontation/violence.",
+      "Understanding latent conflict is <b>crucial for prevention</b> (→ preventive diplomacy).",
+      "In ABC terms: latent = contradiction only; manifest = all three corners alive.",
+    ],
+    q: [["Latent vs manifest conflict in ABC terms?", "Latent = only the Contradiction corner is present; Manifest = all three corners (Attitudes, Behaviour, Contradiction) are active."]] },
+
+  { id: "classic_peace", l: "Wright (1942) & Deutsch (1957)", g: "F", t: "theorist",
+    s: "Early broad definitions: peace as law, order, justice and good will — not merely absence of war.",
+    p: [
+      "<b>Quincy Wright (1942):</b> ‘a condition of law and order, of justice and good will maintained by self-control and mutual aid’.",
+      "<b>Karl Deutsch (1957):</b> peace is not merely the absence of war but the presence of justice, law, order and government.",
+      "Both: peace includes positive institutions and conditions.",
+    ],
+    q: [["What do Wright and Deutsch add to the definition of peace?", "Peace as the presence of positive conditions — law, order, justice, good will, government — not just the absence of war."]] },
+
+  { id: "negpos", l: "Negative vs Positive Peace", g: "F", t: "concept",
+    s: "Negative peace = absence of direct violence. Positive peace = social justice, absence of structural violence, flourishing.",
+    p: [
+      "<b>Negative peace:</b> cessation of war, stopping physical violence.",
+      "<b>Positive peace:</b> social justice, no structural violence, integration & cooperation, conditions for human flourishing.",
+      "Shifts peace studies from ‘stopping violence’ to the conditions that sustain wellbeing.",
+      "<b>South Africa post-1994:</b> negative peace achieved; positive peace questionable (inequality, unemployment, crime, unequal education/health).",
+      "<b>Versailles vs Marshall Plan:</b> negative peace + humiliation → instability/fascism; vs reconstruction + institutions + cooperation.",
+      "Why negative peace is insufficient: unresolved inequality, exclusion, humiliation → renewed conflict (~40% relapse within a decade).",
+    ],
+    tb: "<table><tr><th>Violence</th><th>→ Dimension of peace</th></tr><tr><td>Direct</td><td>Absence of direct violence</td></tr><tr><td>Structural</td><td>Absence of structural violence</td></tr><tr><td>Cultural</td><td>Absence of cultural violence</td></tr></table>",
+    ex: "Map interventions on this: Management → negative peace; Resolution → in between; Transformation/Peacebuilding → towards positive peace.",
+    q: [["Define negative and positive peace (Galtung).", "Negative: absence of direct violence. Positive: presence of social justice, absence of structural violence, integration and conditions for human flourishing."],
+        ["How do Versailles and the Marshall Plan illustrate negative vs positive peace?", "Versailles stopped fighting (negative peace) but humiliation and hardship fed instability and fascism; the Marshall Plan built economic and democratic conditions for durable peace."]] },
+
+  { id: "violence", l: "Galtung's Violence Triangle", g: "F", t: "framework",
+    s: "Direct (visible) · Structural (built into systems) · Cultural (legitimises the other two).",
+    p: [
+      "<b>Direct violence:</b> visible physical acts — killing, injury.",
+      "<b>Structural violence:</b> systematic inequalities in social, economic, political structures preventing people reaching their potential — e.g. unaffordable healthcare deaths, child labour, discrimination.",
+      "<b>Cultural violence:</b> ideologies, religions, symbols that legitimise and normalise direct and structural violence — e.g. ‘inferior group’ ideas, educational stereotypes.",
+      "<b>Iceberg:</b> direct is above the waterline; structural and cultural below.",
+      "Heuristic link to ABC: Behaviour ≈ direct, Contradiction ≈ structural, Attitudes ≈ cultural.",
+    ],
+    q: [["Define structural violence with two examples.", "Systematic inequalities built into social/economic/political structures that prevent people from reaching their potential — e.g. preventable deaths from unaffordable healthcare; children unable to go to school because they must work."],
+        ["What is cultural violence?", "Ideologies, religions, cultures and symbols that legitimise and normalise direct and structural violence."]] },
+
+  { id: "cultural_peace", l: "Cultural Conceptions of Peace", g: "F", t: "concept",
+    s: "Ubuntu · Ahimsa/Satyagraha · Sulh · He — peace is not culturally neutral.",
+    p: [
+      "<b>Ubuntu</b> (African): ‘I am because we are’ — interconnectedness, communal harmony, collective responsibility.",
+      "<b>Ahimsa</b> (Hindu/Buddhist/Jain): non-violence in thought, word, deed. Gandhi → <b>Satyagraha</b> (truth-force; non-violent resistance) — active pursuit of truth and justice.",
+      "<b>Sulh</b> (Islamic): reconciliation, restoration of relationships, balance of justice and mercy, community-mediated; healing over punishment.",
+      "<b>He</b> (Chinese): harmony, complementarity of opposites; conflict = disruption of natural harmony.",
+      "Why it matters: multiple pathways to peace; the Western liberal model is not the only one; peacebuilding must be <b>culturally sensitive</b> (→ local turn).",
+    ],
+    q: [["Match: Ubuntu, Sulh, He, Satyagraha.", "Ubuntu – ‘I am because we are’ (African interconnectedness). Sulh – Islamic reconciliation/restoring relationships. He – Chinese harmony of opposites. Satyagraha – Gandhi's truth-force/non-violent resistance."]] },
+
+  { id: "liberal_peace", l: "Liberal Peace Thesis", g: "F", t: "framework",
+    s: "Kant's Perpetual Peace (1795): republics + federation of free states + universal hospitality → democracy, interdependence, institutions.",
+    p: [
+      "<b>Kant's 3 conditions:</b> (1) Republican governments (democratic accountability); (2) Federation of free states (international law/organisation); (3) Universal hospitality (cosmopolitan rights).",
+      "<b>Modern version:</b> democracies more peaceful; economic interdependence reduces incentives for war; institutions facilitate cooperation.",
+      "Strongly shaped contemporary peacebuilding (1990s–2000s template: elections + markets + liberal state).",
+      "<b>Critiques:</b> definitional problems (what is democracy?); hidden variables (wealth, alliances); ‘<b>imperial peace</b>’ imposed by the strong; one-size-fits-all ignores local context.",
+      "Paris: rapid liberalisation can reignite conflict — ‘institutionalisation before liberalisation’. Richmond: top-down Western template.",
+    ],
+    q: [["Kant's three conditions for perpetual peace?", "Republican governments; a federation of free states; universal hospitality (cosmopolitan rights)."],
+        ["Give three critiques of the liberal peace thesis.", "Definitional problems over democracy; hidden variables (wealth, alliances, culture); ‘imperial peace’ imposed by dominant powers; one-size-fits-all ignoring local context."]] },
+
+  { id: "peace_process", l: "Peace as Process (Lederach)", g: "F", t: "concept",
+    s: "Peace is not a destination but a journey — continuous nurturing of relationships and structures.",
+    p: [
+      "<b>Traditional:</b> peace as outcome — negotiate, sign, implement, ‘achieved’.",
+      "<b>Contemporary:</b> peace as an ongoing set of relationships to be built and maintained.",
+      "Lederach: continuous nurturing of relationships, attention to structural inequalities, adaptation to change.",
+      "<b>Northern Ireland:</b> Good Friday Agreement 1998, yet segregated schools/neighbourhoods, paramilitaries, Brexit tensions — peace is messy and incomplete.",
+      "<b>Sustainable Peace Framework:</b> Security · Welfare · Representation · Truth & reconciliation.",
+    ],
+    q: [["Four pillars of the sustainable peace framework?", "Security (freedom from fear), Welfare (basic needs), Representation (participation), Truth and reconciliation (addressing past injustice)."]] },
+
+  { id: "functions", l: "Positive Functions of Conflict", g: "F", t: "concept",
+    s: "Simmel: conflict is a form of socialisation. Coser: boundary maintenance, safety valve, innovation, integration.",
+    p: [
+      "<b>Simmel (1908):</b> conflict creates bonds, establishes group boundaries, promotes in-group solidarity.",
+      "<b>Coser's functions:</b> (1) Boundary maintenance; (2) Safety valve; (3) Innovation catalyst; (4) Integration mechanism (external enemy unifies).",
+      "Example: <b>US Civil Rights Movement</b> clarified moral boundaries, gave an outlet, catalysed legal change, furthered integration.",
+      "Peace and conflict are <b>dialectical</b>, not binary/zero-sum.",
+    ],
+    q: [["List Coser's four positive functions of conflict.", "Boundary maintenance, safety valve, innovation catalyst, integration mechanism."]] },
+
+  { id: "constructive", l: "Constructive vs Destructive Conflict", g: "F", t: "concept",
+    s: "Conflict transformation aims to turn destructive conflict into constructive conflict — not to eliminate it.",
+    tb: "<table><tr><th>Constructive</th><th>Destructive</th></tr><tr><td>Issue-focused</td><td>Personal & vindictive</td></tr><tr><td>Perspective-seeking</td><td>Stereotyping, dehumanisation</td></tr><tr><td>Creative problem-solving</td><td>Defeat-oriented</td></tr><tr><td>Builds relationships & institutions</td><td>Damages them</td></tr><tr><td>Learning & adaptation</td><td>Cycles of retaliation</td></tr></table>",
+    p: [
+      "The difference depends on <b>how conflict is conducted and managed</b>.",
+      "<b>South African TRC</b> = ‘controlled conflict’ channelled through legitimate institutions; healing over revenge.",
+    ],
+    q: [["Give three features each of constructive and destructive conflict.", "Constructive: issue-focused, perspective-seeking, creative problem-solving. Destructive: personal/vindictive, dehumanising, defeat-oriented, retaliation cycles."]] },
+
+  { id: "peace_justice", l: "Peace vs Justice Dilemma", g: "F", t: "concept",
+    s: "Stability/amnesty vs accountability/prosecution — the lecture calls it a false choice; the question is combination and sequencing.",
+    p: [
+      "Stability-first → amnesty, moving on. Accountability-first → prosecutions, investigations (can destabilise).",
+      "<b>Chile:</b> truth & reconciliation, limited prosecutions → stable democracy, lingering polarisation.",
+      "<b>Argentina:</b> truth commission then prosecutions → stronger rule of law, short-term military resistance.",
+      "<b>Sierra Leone:</b> hybrid — TRC + Special Court for those most responsible.",
+      "<b>Whose peace? Whose justice?</b> — political and ethical, not merely technical.",
+    ],
+    q: [["Compare Chile, Argentina and Sierra Leone's transitional choices.", "Chile: TRC with limited prosecutions (stable but polarised). Argentina: truth commission then prosecutions (rule of law, but instability). Sierra Leone: hybrid TRC + Special Court."]] },
+
+  { id: "tj", l: "Transitional Justice Mechanisms", g: "F", t: "tool",
+    s: "Truth commissions · Criminal prosecutions · Reparations · Institutional reform.",
+    tb: "<table><tr><th>Mechanism</th><th>Focus</th><th>+</th><th>−</th></tr><tr><td>Truth commissions</td><td>Revelation not retribution</td><td>Healing, acknowledgement, historical record</td><td>Perceived impunity, weak deterrence</td></tr><tr><td>Prosecutions</td><td>Individual accountability</td><td>Deterrence, rule of law, victim satisfaction</td><td>Polarisation, destabilisation</td></tr><tr><td>Reparations</td><td>Material & symbolic compensation</td><td>Payments, community projects, memorials</td><td>—</td></tr><tr><td>Institutional reform</td><td>Prevent future violations</td><td>Military, police, judicial, education reform</td><td>—</td></tr></table>",
+    p: ["Examples: South Africa's TRC, Rwanda's gacaca, Colombia's JEP.", "Part of the ‘Justice & reconciliation’ dimension of peacebuilding."],
+    q: [["Four transitional justice mechanisms?", "Truth commissions, criminal prosecutions, reparations, institutional reform."]] },
+
+  { id: "contemporary", l: "Contemporary Challenges", g: "F", t: "concept",
+    s: "Globalisation, cyberspace/information warfare and climate change reshape conflict and peacebuilding.",
+    p: [
+      "<b>Globalisation:</b> transnational networks, global economic flows, communication tech; state-based approaches may be inadequate.",
+      "<b>Technology:</b> cyber conflict, information warfare over narratives & truth, social-media polarisation — but also early warning, platforms for divided societies.",
+      "<b>Climate:</b> resource conflict and displacement; intergenerational justice; requires unprecedented cooperation.",
+    ],
+    q: [["How can technology both fuel and support peace?", "Fuel: cyber conflict, information warfare, social-media polarisation. Support: early-warning systems, communication platforms for divided societies, citizen participation."]] },
+
+  // ───────────── 1.2 TYPOLOGIES ─────────────
+  { id: "typology_why", l: "Why Typologies Matter", g: "T", t: "concept",
+    s: "A typology is a diagnostic tool — it tells you which interventions are even available.",
+    p: [
+      "Opening puzzle: Cauvery river dispute vs Rwandan genocide — can one toolkit handle both? A river can be formula-divided; a genocide's roots cannot.",
+      "<b>Tractability:</b> resource conflicts can be split/shared/compensated; identity conflicts resist division.",
+      "Goal: place any conflict on <b>two independent axes</b> (identity↔interest, symmetric↔asymmetric).",
+    ],
+    q: [["Why classify conflicts at all?", "Typology is diagnostic: it tells you which interventions are available and how tractable the conflict is (divisible resources vs indivisible identity)."]] },
+
+  { id: "identity", l: "Identity-Based Conflict", g: "T", t: "concept",
+    s: "Rooted in who a group is — ethnicity, religion, language, nation, caste, sect. Stakes: recognition, survival, dignity.",
+    p: [
+      "Central feature: <b>indivisibility</b> — you cannot award ‘half the recognition’ of a group's right to exist.",
+      "Cases: Rwanda 1994 (categories hardened under colonial rule), Yugoslavia breakup, Manipur 2023 (Meitei–Kuki-Zo).",
+    ],
+    q: [["Central feature of identity-based conflict?", "Indivisibility — stakes like recognition, survival and dignity cannot be split or compensated."]] },
+
+  { id: "sit", l: "Social Identity Theory", g: "T", t: "theorist",
+    s: "Tajfel & Turner: even trivial group categorisation produces in-group favouritism and out-group derogation.",
+    p: [
+      "No need for centuries of ‘ancient hatred’ — mere categorisation starts the process.",
+      "<b>Political entrepreneurs</b> can then harden and exploit it.",
+    ],
+    q: [["What did Tajfel & Turner's experiments show?", "Even trivial, arbitrary group categorisation produces in-group favouritism and out-group derogation — which political entrepreneurs can harden and exploit."]] },
+
+  { id: "ethnicity", l: "Primordialism · Instrumentalism · Constructivism", g: "T", t: "concept",
+    s: "Where does ethnic identity come from? Natural & ancient vs elite tool vs socially constructed.",
+    tb: "<table><tr><th>School</th><th>Claim</th><th>Names</th></tr><tr><td>Primordialism</td><td>Ethnicity is deep, continuous, almost natural</td><td>—</td></tr><tr><td>Instrumentalism</td><td>Ethnicity is a resource elites mobilise for power, patronage, votes</td><td>Brass, Horowitz</td></tr><tr><td>Constructivism</td><td>Socially constructed via narratives & institutions; activated selectively</td><td>Anderson</td></tr></table>",
+    p: ["Rwanda illustrates instrumentalism/constructivism: Belgian rule turned socio-economic distinctions into rigid ethnic identities; elites mobilised them in 1994."],
+    q: [["Distinguish primordialism, instrumentalism and constructivism.", "Primordialism: ethnicity is deep and natural. Instrumentalism (Brass, Horowitz): a resource elites mobilise. Constructivism (Anderson): socially constructed through narratives and institutions."]] },
+
+  { id: "interest", l: "Interest / Resource-Based Conflict", g: "T", t: "concept",
+    s: "Rooted in a divisible good — land, water, oil, minerals, budgets. Logic = bargaining.",
+    p: [
+      "Central feature: <b>divisibility</b> → comparatively more tractable.",
+      "Cases: Cauvery (Karnataka–Tamil Nadu, tribunal), Niger Delta (extraction, revenue), Nile Basin (Egypt–Ethiopia–Sudan).",
+      "<b>Bridge:</b> resource conflicts become identity conflicts when resource access maps onto group identity — ‘who controls the land becomes who belongs on it’.",
+    ],
+    q: [["When can a resource conflict become an identity conflict?", "When access to the resource maps onto group identity — who controls the land becomes who ‘belongs’ on it."]] },
+
+  { id: "compensation", l: "Hybrid Conflicts & Compensation Test", g: "T", t: "tool",
+    s: "‘If you offered the losing side generous compensation, would the conflict end?’ Yes → interest; No → identity.",
+    p: [
+      "Pure types are rare. <b>Kashmir:</b> territorial/strategic interest + religious/national identity.",
+      "<b>Manipur:</b> land rights & ST status (interest) + Meitei/Kuki-Zo ethnicity (identity) — they reinforce each other.",
+      "Use the test to avoid mistaking positions for the real contradiction (ABC mapping).",
+    ],
+    q: [["State the compensation test.", "If the losing side were offered a generous resource-based compensation package, would the conflict end? Yes → substantially interest-based; No → substantially identity-based."]] },
+
+  { id: "symasym", l: "Symmetric vs Asymmetric", g: "T", t: "concept",
+    s: "Second independent axis: comparable power & legitimacy vs a significant power differential.",
+    p: [
+      "<b>Symmetric:</b> comparable power, resources, recognised legitimacy — interstate wars, labour–management bargaining. E.g. India–Pakistan wars, India–China standoff.",
+      "<b>Asymmetric:</b> state vs insurgent, coloniser vs colonised, majority vs minority. E.g. Naxalite insurgency, anti-colonial movements.",
+      "<b>Why asymmetric conflicts resist settlement:</b> stronger party has little incentive to negotiate as equal; formal symmetry can mask power imbalance → agreements prone to collapse.",
+      "Forward link: this is why <b>Lederach's pyramid</b> insists on multi-track engagement.",
+    ],
+    q: [["Why do asymmetric conflicts resist settlement?", "The stronger party has little incentive to negotiate as an equal; formally symmetric processes can mask power imbalance, so agreements are prone to later collapse."]] },
+
+  { id: "weak", l: "How the Weaker Party Fights", g: "T", t: "concept",
+    s: "Guerrilla war · Terrorism · Organised non-violence (Gene Sharp) · ‘Weapons of the weak’ (James C. Scott).",
+    p: [
+      "<b>Guerrilla warfare:</b> protracted, irregular, avoids direct confrontation.",
+      "<b>Terrorism:</b> disproportionate psychological effect.",
+      "<b>Organised non-violence (Gene Sharp):</b> a strategic choice for the militarily weaker, not just morality.",
+      "<b>Weapons of the weak (James C. Scott):</b> low-visibility everyday resistance.",
+    ],
+    q: [["Who wrote on ‘weapons of the weak’ and on strategic non-violence?", "James C. Scott (weapons of the weak — everyday resistance); Gene Sharp (organised non-violence as strategy)."]] },
+
+  { id: "matrix", l: "Two-Axis Matrix", g: "T", t: "tool",
+    s: "Plot conflicts on identity↔interest × symmetric↔asymmetric. A snapshot, not a verdict.",
+    tb: "<table><tr><th></th><th>Symmetric</th><th>Asymmetric</th></tr><tr><th>Identity</th><td>India–Pakistan / Kashmir</td><td>Rwanda 1994; Israel–Palestine</td></tr><tr><th>Interest</th><td>Cauvery (tribunal)</td><td>Niger Delta; Naxalite insurgency</td></tr></table>",
+    p: ["Caution: conflicts <b>migrate cells</b> as sustained confrontation manufactures deeper group investment.",
+        "Practice: classify Cauvery, Israel–Palestine, Northern Ireland, Naxalite insurgency."],
+    q: [["Place Rwanda 1994 and the Cauvery dispute on the matrix.", "Rwanda: identity + asymmetric. Cauvery: interest + symmetric (comparable Indian states; tribunal adjudication)."]] },
+
+  { id: "psc", l: "Azar's Protracted Social Conflict", g: "T", t: "theorist",
+    s: "Why some conflicts refuse to end: communal content + needs deprivation + governance failure + international linkages.",
+    p: [
+      "Edward Azar — Lebanese-American; built PSC from Lebanon's civil war. Long-lasting, multi-generational, within states.",
+      "<b>1. Communal content:</b> organised around identity groups.",
+      "<b>2. Needs deprivation:</b> unmet security, recognition, participation needs (Burton).",
+      "<b>3. Governance failure:</b> state captured by one group, can't/won't meet all needs.",
+      "<b>4. International linkages:</b> patrons, diasporas, global media sustain it.",
+      "A PSC is almost by definition <b>identity-based (1)</b> and <b>asymmetric (3)</b>.",
+      "<b>Sri Lanka</b> ticks all four; <b>Kashmir</b> ticks all four but is also interstate; Naxalites — open question.",
+    ],
+    ex: "Very likely exam material. Memorise the four preconditions and apply them to Sri Lanka with evidence for each.",
+    q: [["Azar's four preconditions of PSC?", "Communal content; needs deprivation; governance failure; international linkages."],
+        ["Apply PSC to Sri Lanka.", "Communal: Sinhala–Tamil divide. Needs: Tamil political/economic marginalisation. Governance: Sinhala-dominated exclusionary state. International: Tamil diaspora, Indian involvement, global rights scrutiny."]] },
+
+  // ───────────── 1.3 DYNAMICS ─────────────
+  { id: "escalation", l: "Pruitt & Kim Escalation Model", g: "D", t: "theorist",
+    s: "How conflicts escalate — tactics move from light to heavy; management pushes them back.",
+    p: [
+      "Named in Lecture 1 as the Unit I dynamics model (sub-unit 1.3 slides not in your folder).",
+      "Unit 1.4 asks ‘escalation level? heavy or light tactics?’ when reading Behaviour.",
+      "Unit 2.1: conflict management ‘pushes tactics back from heavy to light’.",
+      "<i>Fill in from your 1.3 notes:</i> transformations during escalation (light→heavy tactics, small→large issues, specific→general, few→many parties, doing well→winning→hurting the other).",
+    ],
+    q: [["What does conflict management do in terms of escalation?", "It limits and regulates conflict and pushes tactics back from heavy to light (Pruitt & Kim's escalation framework)."]] },
+
+  { id: "ripeness", l: "Zartman: Ripeness & Hurting Stalemate", g: "D", t: "theorist",
+    s: "A conflict is ‘ripe’ for resolution when parties perceive a mutually hurting stalemate and a way out.",
+    p: [
+      "Mutually Hurting Stalemate (MHS): both sides feel stuck in costly deadlock.",
+      "Russia–Ukraine: Kremlin's belief that terms ‘will worsen’ = no perceived hurting stalemate.",
+      "Sudan: army chief rejecting talks → ‘a conflict can be full of pain without being ripe’.",
+      "Use management when a conflict is not ripe; resolution assumes ripeness (limit #3).",
+      "Linked to Lund's conflict curve (Unit IV).",
+    ],
+    q: [["What is a mutually hurting stalemate?", "Zartman: a situation where both parties perceive they are stuck in a costly deadlock they cannot escape by escalation — making the conflict ‘ripe’ for negotiation."],
+        ["Can a conflict be painful but not ripe? Example?", "Yes — Sudan: immense suffering, but the army chief rejects talks, so there is no ripe moment on his side. Ripeness is about perception."]] },
+
+  // ───────────── 1.4 MAPPING ─────────────
+  { id: "why_map", l: "Why Map? Purposes & Limits", g: "M", t: "tool",
+    s: "Facts are not understanding — a map organises facts so the pattern jumps out.",
+    p: [
+      "<b>4 purposes:</b> Clarity · Shared understanding · Comparison · Entry points.",
+      "<b>4 principles:</b> map for a purpose; from more than one viewpoint; treat as hypothesis; redraw it (conflict is a process).",
+      "<b>4 limits:</b> map ≠ territory; carries mapmaker's bias; false precision; can endanger people — ‘<b>do no harm</b>’ (Anderson).",
+      "Three tools: ABC (how it feeds itself), Tree (where it comes from), Stakeholder/PIN (who needs what).",
+    ],
+    q: [["Four purposes and four limits of conflict mapping?", "Purposes: clarity, shared understanding, comparison, entry points. Limits: map is not the territory, mapmaker's bias, false precision, can endanger people (do no harm)."]] },
+
+  { id: "abc", l: "ABC Triangle", g: "M", t: "framework",
+    s: "Galtung: Attitudes · Behaviour · Contradiction — a loop, not three boxes.",
+    p: [
+      "<b>A — Attitudes:</b> perceptions, emotions, stereotypes, narratives.",
+      "<b>B — Behaviour:</b> observable actions, cooperative or coercive (dialogue → war).",
+      "<b>C — Contradiction:</b> underlying incompatibility of goals/interests/needs; root causes.",
+      "Interdependent cycle: attitudes ↔ behaviour; contradictions shape both; can enter at any corner.",
+      "Mistakes: writing positions as the contradiction; mixing attitude & behaviour (‘hostile’ vs ‘bombed the market’); fixing one corner only (ceasefire without trust relapses).",
+      "Galtung's remedies (Unit IV): <b>empathy</b> → attitudes, <b>non-violence</b> → behaviour, <b>creativity</b> → contradiction.",
+      "Small example: two flatmates (night owl vs early riser).",
+    ],
+    tb: "<table><tr><th>Corner</th><th>Kashmir</th><th>Russia–Ukraine (Oct 2026)</th></tr><tr><td>A</td><td>Historical grievances, religious nationalism, mistrust, media narratives</td><td>‘Special military operation’ vs ‘aggression’; deep distrust</td></tr><tr><td>B</td><td>Military confrontations, cross-border terrorism, CBMs</td><td>Sustained strikes; talks in Istanbul, Abu Dhabi, Geneva — broken off Feb 2026</td></tr><tr><td>C</td><td>Competing sovereignty claims; autonomy/independence demands</td><td>Territory, annexed areas, security arrangements, sequencing</td></tr></table>",
+    ex: "Always show the ABC as a cycle and explain the interventions per corner. Link it to the violence triangle and to Management (B) / Resolution (C) / Transformation (A + structures).",
+    q: [["What are the three corners of Galtung's ABC triangle?", "Attitudes (perceptions, emotions), Behaviour (observable actions), Contradiction (underlying incompatibility)."],
+        ["What remedy does Galtung pair with each ABC corner?", "Empathy for attitudes; non-violence for behaviour; creativity for the contradiction."]] },
+
+  { id: "tree", l: "Conflict Tree", g: "M", t: "tool",
+    s: "Roots = causes · Trunk = core problem · Branches = effects.",
+    p: [
+      "<b>Roots:</b> structural (inequality, land, representation), historical, cultural/attitudinal.",
+      "<b>Trunk:</b> what most people say the conflict is about.",
+      "<b>Branches:</b> violence, displacement, damage, spill-over.",
+      "<b>6 steps:</b> brainstorm → choose core problem → sort roots/branches → build ‘and why?’ chains (×5) → check → find intervention depth.",
+      "Cautions: different parties draw different trunks (the gap IS the conflict); trees are time-bound (date cards); <b>violence is rarely a root — usually a branch</b>.",
+      "The tree is the <b>iceberg redrawn</b>: branches visible, roots below the waterline.",
+      "‘A mediator who draws only one tree has already taken a side.’",
+    ],
+    q: [["What goes on the roots, trunk and branches?", "Roots: causes (structural, historical, cultural). Trunk: core problem. Branches: effects (violence, displacement, spill-over)."],
+        ["Why is violence usually a branch, not a root?", "Violence is typically a consequence of underlying conditions; you must ask what produced it."]] },
+
+  { id: "stakeholder", l: "Stakeholder Analysis", g: "M", t: "tool",
+    s: "Anyone who affects or is affected: primary, secondary, third parties, spoilers.",
+    p: [
+      "<b>Primary:</b> parties directly in the fight.",
+      "<b>Secondary:</b> allies, patrons, neighbours, diaspora, business, local authorities.",
+      "<b>Third parties:</b> mediators, peacekeepers, donors, regional bodies.",
+      "<b>Spoilers (Stedman):</b> see peace as threat; use violence to block — <i>limited, greedy, total</i>.",
+      "<b>Power–Interest grid:</b> High P/High I = key players (work directly); High P/Low I = keep satisfied; Low P/High I = keep informed (often most affected); Low/Low = monitor.",
+    ],
+    q: [["What are Stedman's three types of spoilers?", "Limited, greedy and total spoilers."],
+        ["In the power-interest grid, who are ‘key players’?", "High power, high interest actors — work with them directly."]] },
+
+  { id: "pin", l: "PIN / Conflict Onion", g: "M", t: "tool",
+    s: "Positions (what they say) → Interests (why) → Needs (what they cannot do without).",
+    p: [
+      "<b>Positions</b> usually incompatible; <b>needs</b> very often compatible.",
+      "Needs: security, identity, recognition, participation — ask ‘why does that matter?’",
+      "<b>Camp David 1978–79:</b> Israel (keep Sinai → security) vs Egypt (recover Sinai → sovereignty) → demilitarised Sinai under Egyptian sovereignty.",
+      "<b>Sudan:</b> SAF vs RSF positions collide on legitimate power, but interests overlap on humanitarian access → why humanitarian truces keep being proposed.",
+    ],
+    tb: "<table><tr><th>Party</th><th>Position</th><th>Interest</th><th>Need</th></tr><tr><td>Israel</td><td>Keep Sinai</td><td>No Egyptian tanks on border</td><td>Security</td></tr><tr><td>Egypt</td><td>Recover Sinai</td><td>Territory under own flag</td><td>Sovereignty</td></tr><tr><td colspan=4><b>Outcome:</b> demilitarised Sinai under Egyptian sovereignty</td></tr></table>",
+    ex: "Camp David is the textbook PIN example — reproduce the table from memory.",
+    q: [["Explain the PIN onion with Camp David.", "Positions (Israel keep / Egypt recover Sinai) incompatible; interests (security vs sovereignty) compatible → demilitarised Sinai under Egyptian sovereignty."]] },
+
+  { id: "workflow", l: "Integrated Mapping Workflow", g: "M", t: "tool",
+    s: "ABC → Tree → Stakeholder/PIN → overlay 1.2 type + 1.3 escalation/ripeness → redraw in 3 months.",
+    p: [
+      "Triangulate: each tool catches what the others miss.",
+      "Empty boxes = your research agenda.",
+      "Unit I in one line each: 1.1 What is conflict? · 1.2 What kind? · 1.3 How does it move? · 1.4 How do you map it?",
+      "Homework: one-page triple map (ABC + tree + PIN) of a live conflict, every claim dated and sourced.",
+    ],
+    q: [["What are the four questions of Unit I?", "1.1 What is conflict? 1.2 What kind is it? 1.3 How does it move? 1.4 How do you map it?"]] },
+
+  // ───────────── 2.1 INTERVENTIONS ─────────────
+  { id: "three_q", l: "Three Questions for Any Intervention", g: "I", t: "framework",
+    s: "What is the goal? What is the time horizon? Who owns the process?",
+    p: [
+      "Goal: limit, settle, solve, or change?",
+      "Horizon: days, years, generations?",
+      "Ownership: outsiders, leaders, society? — imposed peace rarely lasts.",
+      "<b>The flooding river image:</b> Management = sandbags tonight; Settlement/Resolution = repair embankment, settle claims; Transformation = redesign the river basin; Peacebuilding = build a flood-resilient town.",
+      "‘Labels are claims’ — when a government says ‘peace deal’, ask what it touches, how long it lasts, who owns it.",
+    ],
+    q: [["Three questions to ask of any intervention?", "What is the goal? What is the time horizon? Who owns the process?"],
+        ["Map the flooding-river analogy to the four terms.", "Management = sandbags; Resolution = repair embankment & settle claims; Transformation = redesign the river basin; Peacebuilding = build a flood-resilient town."]] },
+
+  { id: "management", l: "Conflict Management", g: "I", t: "concept",
+    s: "Limit, contain, regulate — prevents escalation without solving the incompatibility. Works on Behaviour.",
+    p: [
+      "Tools: ceasefires, buffer zones, hotlines, CBMs, arms control, peacekeeping.",
+      "Use when: not ripe; protracted (Azar); lives must be saved now. ‘A good ceasefire is not a lesser peace.’",
+      "<b>India–China:</b> 1993, 1996 CBMs, 2005, 2012 WMCC, 2013 BDCA, Galwan 2020 (management fails), Oct 2024 patrolling deal — none settles the boundary.",
+      "<b>Armenia–Azerbaijan:</b> 26 years of managed ceasefire (Minsk Group) broken by 2020 war → ‘management buys time; what happens depends on shifting power’.",
+      "<b>Gaza:</b> ceasefire since 10 Oct 2025 = management; peacebuilding still waiting.",
+      "<b>Strengths:</b> saves lives, buys time for ripeness, sometimes all that's possible. <b>Limits:</b> treats symptoms, can freeze unjust status quo, can become permanent (<b>Cyprus 50+ yrs</b>), technocratic language hides suffering.",
+    ],
+    q: [["Which ABC corner does conflict management target?", "Behaviour — it limits violence and pushes tactics from heavy to light."],
+        ["Give two strengths and two limits of conflict management.", "Strengths: saves lives now; buys time for ripeness. Limits: treats symptoms only; can freeze an unjust status quo or become permanent (Cyprus)."]] },
+
+  { id: "resolution", l: "Settlement vs Resolution", g: "I", t: "concept",
+    s: "Settlement = bargained agreement between positions; Resolution = addresses underlying incompatibility and needs.",
+    p: [
+      "<b>Settlement:</b> ends fighting on agreed terms; compromise between positions; reflects relative power. Burton: enough for <i>disputes</i> (negotiable interests).",
+      "<b>Resolution:</b> addresses non-negotiable needs (identity, security, recognition) in deep-rooted conflicts; method = analyse needs behind positions + problem-solving.",
+      "Targets the <b>Contradiction</b> corner; reaches attitudes through the process.",
+      "<b>Mizoram Accord 1986</b> — why it held: (1) one armed group with a binding leader (Laldenga/MNF); (2) homogeneous territory; (3) statehood + Art. 371G protection; (4) civil society/church pressure.",
+      "<b>4 limits:</b> asymmetry (stronger party's terms); paper deals sabotaged by untouched attitudes; assumes ripeness; ‘solve-and-close’ is an outsider idea.",
+    ],
+    q: [["Difference between settlement and resolution?", "Settlement: bargained compromise between positions reflecting power. Resolution: addresses the underlying incompatibility and non-negotiable needs."],
+        ["Four reasons the Mizoram Accord held?", "One main armed group with a binding leader; fairly homogeneous territory; real constitutional protection and statehood (Art. 371G); civil society (church) pressure for peace."]] },
+
+  { id: "wallensteen", l: "Wallensteen's Three Tests", g: "I", t: "tool",
+    s: "Is it really resolved? (1) Central incompatibility solved? (2) Mutual acceptance? (3) Violence stopped?",
+    p: [
+      "Applied to <b>Armenia–Azerbaijan (Oct 2026)</b>: Incompatibility — mostly, but on the battlefield winner's terms; Mutual acceptance — not yet (treaty unsigned, Baku demands Armenian constitutional change); Violence — largely stopped since 2023. Verdict: ‘a settlement in waiting’.",
+      "Homework: classify a headline peace deal with the vocabulary + three tests.",
+    ],
+    q: [["Wallensteen's three tests of resolution?", "1. Is the central incompatibility solved? 2. Do the parties accept each other's existence? 3. Has the violence stopped?"]] },
+
+  { id: "transformation", l: "Conflict Transformation (Lederach)", g: "I", t: "concept",
+    s: "Not ending conflict but changing the relationships, structures and patterns that produce violence.",
+    p: [
+      "<b>Episode</b> = visible event; <b>Epicentre</b> = web of relationships generating episode after episode. Resolution handles episodes; transformation reaches the epicentre.",
+      "<b>Four dimensions:</b> Personal · Relational · Structural · Cultural.",
+      "Cases: South Africa (TRC; yet still among the most unequal societies), Northern Ireland (GFA 1998; Stormont suspended 2022–24; peace walls), Bougainville (2001 agreement → 2019 referendum 97.7% → still unratified 2026).",
+      "<b>Critiques:</b> vague, hard to measure, utopian, uneasy with stopping killing now. <b>Reply:</b> quick fixes keep failing; use all three — they are <b>layers, not alternatives</b>.",
+    ],
+    q: [["Lederach's episode vs epicentre?", "Episode = the visible conflict event; Epicentre = the web of relationships and patterns that generates episodes. Transformation aims at the epicentre."],
+        ["Four dimensions of change in conflict transformation?", "Personal, relational, structural, cultural."]] },
+
+  { id: "compare_mrt", l: "Management vs Resolution vs Transformation", g: "I", t: "framework",
+    s: "Layers, not alternatives — a good peace process does all three in different proportions at different times.",
+    tb: "<table><tr><th></th><th>Management</th><th>Resolution</th><th>Transformation</th></tr><tr><th>Goal</th><td>Limit violence</td><td>Solve central incompatibility</td><td>Change relationships & structures</td></tr><tr><th>Horizon</th><td>Days – few years</td><td>Medium term</td><td>A generation+</td></tr><tr><th>ABC target</th><td>Behaviour</td><td>Contradiction & needs</td><td>Attitudes, structures, culture</td></tr><tr><th>Tools</th><td>Ceasefires, buffers, hotlines, CBMs</td><td>Negotiation, mediation, problem-solving</td><td>Dialogue, institutional reform, social change</td></tr><tr><th>Success</th><td>A quieter conflict</td><td>Wallensteen's 3 tests</td><td>Society handles conflict non-violently</td></tr><tr><th>Peace</th><td>Negative peace</td><td>In between</td><td>Towards positive peace</td></tr><tr><th>Risk</th><td>Freezing status quo</td><td>A paper settlement</td><td>Vagueness, slowness</td></tr></table>",
+    p: ["Sorting exercise: India–China 2024, Gaza 2025, Mizoram 1986, Armenia–Azerbaijan 2025, Colombia–FARC 2016, Bougainville 2001 — label each and say what is missing."],
+    ex: "This table is the single most exam-useful thing in Unit II. Be able to redraw it.",
+    q: [["Compare management, resolution, transformation by ABC target.", "Management → Behaviour; Resolution → Contradiction and needs; Transformation → Attitudes, structures and culture together."]] },
+
+  // ───────────── 2.2 PEACEBUILDING ─────────────
+  { id: "peacebuilding", l: "Peacebuilding", g: "B", t: "concept",
+    s: "Long-term, multi-dimensional effort to address root causes and strengthen institutions, capacities and relationships — before, during and after violence.",
+    p: [
+      "Aims at <b>positive peace</b>; makes management/resolution/transformation last.",
+      "Why: relapse risk ~40%+ of post-conflict countries within a decade (varies by study).",
+      "<b>History:</b> 1975 Galtung (peacekeeping, peacemaking, peacebuilding) → 1992 Boutros-Ghali <i>Agenda for Peace</i> (post-conflict peacebuilding) → 1997 Lederach <i>Building Peace</i> → 2000 Brahimi Report → 2005 UN architecture → 2007 SG definition → 2016 ‘sustaining peace’ twin resolutions → Nov 2025 fourth review (A/RES/80/11, S/RES/2805).",
+      "Peacebuilding is <b>political, reversible, and must be owned locally</b>.",
+    ],
+    q: [["Give the working definition of peacebuilding.", "The long-term, multi-dimensional effort to address the root causes of violence and strengthen the institutions, capacities and relationships that make peace durable — before, during and after violence."],
+        ["Who first used the term peacebuilding, and when did the UN adopt it?", "Galtung (1975); Boutros-Ghali's An Agenda for Peace (1992) introduced ‘post-conflict peace-building’ to the UN."]] },
+
+  { id: "pb_dims", l: "Four Dimensions of Peacebuilding", g: "B", t: "framework",
+    s: "Security · Politics & governance · Socio-economic recovery · Justice & reconciliation.",
+    tb: "<table><tr><th>Dimension</th><th>Includes</th><th>Example</th></tr><tr><td>Security</td><td>DDR, SSR, landmines</td><td>~13,000 ex-FARC reintegrated; Gaza disarmament open</td></tr><tr><td>Politics & governance</td><td>Elections, constitutions, power-sharing, autonomy</td><td>Mizoram statehood/Art. 371G; Bougainville</td></tr><tr><td>Socio-economic</td><td>Reconstruction, land, jobs, services</td><td>Gaza needs ~$70bn; Colombia rural reform</td></tr><tr><td>Justice & reconciliation</td><td>Truth commissions, trials, reparations</td><td>SA TRC; Rwanda gacaca; Colombia JEP</td></tr></table>",
+    p: ["Design workshop: choose five actions across the four dimensions, order them, name a <b>local owner</b>, name the biggest risk and a trade-off."],
+    q: [["Four dimensions of peacebuilding?", "Security; politics and governance; socio-economic recovery; justice and reconciliation."]] },
+
+  { id: "pb_dilemmas", l: "Peacebuilding Dilemmas", g: "B", t: "concept",
+    s: "No formula — only trade-offs.",
+    p: [
+      "<b>Justice vs peace:</b> prosecute commanders and keep them at war, or amnesty and betray victims.",
+      "<b>Security first vs economy first:</b> jobless ex-fighters rearm; reconstruction can't start in a war zone.",
+      "<b>Quick wins vs long-term change:</b> visible dividends may entrench old inequalities.",
+      "<b>Local ownership vs outside support:</b> outsiders bring money; imposed peace doesn't last.",
+    ],
+    q: [["Name the four peacebuilding dilemmas.", "Justice vs peace; security first vs economy first; quick wins vs long-term change; local ownership vs outside support."]] },
+
+  { id: "un_pb", l: "UN Peacebuilding Architecture (2005)", g: "B", t: "concept",
+    s: "Peacebuilding Commission · Support Office · Fund — plus World Bank, AU, INGOs, local civil society.",
+    p: [
+      "<b>PBC:</b> advisory body; ~30 countries/regions.",
+      "<b>PBSO:</b> Secretariat support; cut by UN80 reforms & liquidity crisis.",
+      "<b>PBF:</b> projects in 60+ countries; voluntary contributions.",
+      "<b>UNSCR 1325 (2000):</b> women's participation in peace and security.",
+      "2025 review reaffirmed the system; funding strained; first UN Peacebuilding Week June 2026.",
+    ],
+    q: [["Three pillars of the UN peacebuilding architecture (2005)?", "Peacebuilding Commission (advisory), Peacebuilding Support Office (secretariat), Peacebuilding Fund (projects)."],
+        ["What is UNSCR 1325?", "Security Council Resolution 1325 (2000) on women's participation in peace and security."]] },
+
+  { id: "local_turn", l: "Liberal Peace Critique & Local Turn", g: "B", t: "concept",
+    s: "1990s template (elections, markets, liberal state) often failed; corrective = hybrid peace from international + local interaction.",
+    p: [
+      "<b>Paris:</b> rapid liberalisation can reignite conflict — build institutions first.",
+      "<b>Richmond:</b> top-down Western template that often fails to fit.",
+      "<b>Mac Ginty & Richmond:</b> the local turn; <b>hybrid peace</b>.",
+      "<b>Autesserre, <i>Peaceland</i>:</b> outsiders live in a bubble.",
+      "Counter: <b>Fortna</b> — evidence that peacekeeping helps. ‘The debate is how, not whether.’",
+      "Mizoram vs Manipur: test every borrowed model against the conflict you are in.",
+    ],
+    q: [["Who wrote Peaceland and what's the argument?", "Séverine Autesserre — international interveners live in a bubble disconnected from local realities."],
+        ["What is ‘hybrid peace’?", "Peace emerging from the interaction of international and local actors (Mac Ginty, Richmond) — the corrective of the local turn."]] },
+
+  // ───────────── 2.3 UN OPERATIONS ─────────────
+  { id: "agenda", l: "An Agenda for Peace (1992)", g: "U", t: "framework",
+    s: "Boutros-Ghali's framework: Preventive diplomacy → Peacemaking → Peacekeeping → Post-conflict peacebuilding.",
+    p: [
+      "Boutros-Ghali became SG Jan 1992; followed the first Security Council summit (31 Jan 1992); published June 1992.",
+      "Context: post-Cold War civil wars, state collapse (Somalia, Bosnia, Rwanda, Cambodia) — monitoring ceasefires no longer enough.",
+      "<b>Four connected instruments — not a rigid one-way sequence;</b> they overlap.",
+      "Peace enforcement is discussed in <b>para 44</b> (peace-enforcement units) but is <b>not</b> one of the four core definitions in <b>para 20</b>.",
+      "UN founded 1945; Art. 1: maintain international peace and security. Cold War veto paralysis → peacekeeping emerged as a practical response.",
+    ],
+    tb: "<table><tr><th>Instrument</th><th>Purpose</th></tr><tr><td>Preventive diplomacy</td><td>Prevent escalation</td></tr><tr><td>Peacemaking</td><td>Bring hostile parties to agreement</td></tr><tr><td>Peacekeeping</td><td>Preserve peace, support implementation</td></tr><tr><td>Peacebuilding</td><td>Reduce risk of relapse</td></tr><tr><td><i>Peace enforcement</i></td><td><i>Authorised coercion to restore peace</i></td></tr></table>",
+    q: [["Four instruments of An Agenda for Peace?", "Preventive diplomacy, peacemaking, peacekeeping, post-conflict peacebuilding."],
+        ["Where does peace enforcement appear in An Agenda for Peace?", "Paragraph 44 (peace-enforcement units) — it is not one of the four core definitions in paragraph 20."]] },
+
+  { id: "preventive", l: "Preventive Diplomacy", g: "U", t: "concept",
+    s: "Act before escalation: early warning, fact-finding, confidence-building, preventive deployment.",
+    p: [
+      "Early warning indicators: mobilisation, hate speech, displacement.",
+      "<b>UNPREDEP</b> in Macedonia (1995–99): preventive deployment to stop spill-over from Yugoslav wars.",
+      "Linked to latent conflict — act before it becomes manifest.",
+    ],
+    q: [["Give an example of preventive deployment.", "UNPREDEP — UN Preventive Deployment Force in Macedonia (1995–1999)."]] },
+
+  { id: "peacemaking", l: "Peacemaking", g: "U", t: "concept",
+    s: "Bring hostile parties to agreement by peaceful means (Chapter VI): negotiation, mediation, good offices, arbitration.",
+    p: [
+      "A mediator creates space but <b>cannot manufacture political will</b>; may lack leverage or seem biased.",
+      "An agreement is the beginning, not the end — implementation decides.",
+      "<b>Colombia 2016:</b> govt–FARC deal on participation, rural reform, disarmament, transitional justice; implementation challenges (reintegration, killings of ex-combatants & social leaders).",
+    ],
+    q: [["What Charter chapter is peacemaking associated with?", "Chapter VI — Pacific Settlement of Disputes."]] },
+
+  { id: "peacekeeping", l: "Peacekeeping & Its Principles", g: "U", t: "concept",
+    s: "UN field presence with consent; three principles: Consent · Impartiality · Non-use of force (except self-defence & defence of mandate).",
+    p: [
+      "Military, police and civilian components; contributed by member states — not a UN standing army.",
+      "<b>Impartiality ≠ neutrality/passivity</b> — a referee is impartial but doesn't ignore rule-breaking.",
+      "Consent can be uneven (national leaders agree, local groups resist) and can erode.",
+      "<b>Robust peacekeeping:</b> tactical force with host consent — distinct from peace enforcement.",
+      "Mandate–capacity gap: the Council authorises ambitious tasks, but resources come from states.",
+    ],
+    q: [["Three principles of UN peacekeeping?", "Consent of the parties; impartiality; non-use of force except in self-defence and defence of the mandate."],
+        ["Is impartiality the same as neutrality?", "No — impartiality means applying the mandate consistently to all; peacekeepers must act against violations (referee analogy)."]] },
+
+  { id: "pk_gen", l: "Traditional → Multidimensional PK", g: "U", t: "concept",
+    s: "From observing ceasefires (UNTSO 1948, UNEF I 1956) to running transitions (UNTAC Cambodia 1992–93).",
+    p: [
+      "<b>Traditional:</b> monitor ceasefires, supervise withdrawals, buffer zones, report. UNTSO (1948 Middle East observers), UNEF I (1956 Suez).",
+      "<b>Multidimensional:</b> support political processes — DDR, elections, police/SSR, human rights, rule of law, civilian protection.",
+      "<b>UNTAC Cambodia (1992–93):</b> implemented Paris Peace Agreements — elections, refugee return, transition.",
+    ],
+    q: [["Name the first UN peacekeeping missions.", "UNTSO (1948, military observers in the Middle East) and UNEF I (1956, after the Suez Crisis)."]] },
+
+  { id: "pk_fail", l: "When Peacekeeping Fails", g: "U", t: "case",
+    s: "Rwanda 1994 (UNAMIR), Srebrenica 1995, Somalia (UNITAF/UNOSOM II).",
+    p: [
+      "<b>Rwanda (UNAMIR):</b> lacked mandate, resources and political support to prevent genocide.",
+      "<b>Srebrenica 1995:</b> declared UN safe area fell; 8,000+ Bosniak men and boys murdered. ‘Declaring an area safe does not make it safe.’",
+      "<b>Somalia:</b> UNITAF (1992, Res. 794 ‘all necessary means’) → UNOSOM II became coercive; line between keeping and imposing peace blurred.",
+      "Lesson: a mandate without political backing, resources and capability cannot protect civilians.",
+    ],
+    q: [["What lesson do Rwanda and Srebrenica teach about peacekeeping?", "The gap between protection expectations and actual capacity — a mandate without political backing, resources and capability may fail to protect civilians."]] },
+
+  { id: "enforcement", l: "Peace Enforcement & Chapter VII", g: "U", t: "concept",
+    s: "Authorised coercion — no consent required — under Chapter VII (Arts 39, 41, 42).",
+    p: [
+      "<b>Chapter VI:</b> pacific settlement — negotiation, enquiry, mediation, conciliation, arbitration, judicial settlement.",
+      "<b>Chapter VII:</b> threats to peace, breaches, aggression. <b>Art 39</b> determine threat; <b>Art 41</b> non-military measures (sanctions); <b>Art 42</b> military action if 41 inadequate.",
+      "Examples: <b>Korea 1950</b> (US-led UN Command), <b>Kuwait 1990–91</b> (Res. 678 ‘all necessary means’), <b>Somalia 1992</b> (Res. 794, UNITAF).",
+      "‘Military victory is not the same as conflict resolution’ — enforcement can create space for peacemaking/peacebuilding but cannot replace them.",
+    ],
+    tb: "<table><tr><th></th><th>Peacekeeping</th><th>Peace enforcement</th></tr><tr><td>Consent</td><td>Core principle</td><td>Not required</td></tr><tr><td>Force</td><td>Self-defence / defence of mandate</td><td>Coercive force authorised</td></tr><tr><td>Purpose</td><td>Preserve peace; support implementation</td><td>Compel compliance; restore peace</td></tr><tr><td>Character</td><td>Field mission: military, police, civilian</td><td>Multinational military coercion</td></tr><tr><td>Risk</td><td>Consent erosion; inadequate capacity</td><td>Escalation; civilian harm; legitimacy</td></tr></table>",
+    q: [["What do Articles 39, 41 and 42 of the UN Charter do?", "39: SC determines threat/breach/aggression. 41: non-military measures (sanctions). 42: military action if 41 is inadequate."],
+        ["Key difference between peacekeeping and peace enforcement?", "Peacekeeping requires consent and limits force to self-defence/defence of mandate; enforcement needs no consent and authorises coercive force under Chapter VII."]] },
+
+  // ───────────── UNIT III ─────────────
+  { id: "burton", l: "Burton: Human Needs Theory", g: "H", t: "theorist",
+    s: "Deep-rooted conflict stems from non-negotiable human needs — identity, security, recognition, autonomy.",
+    p: [
+      "Needs cannot be bargained away → settlement fails, resolution must meet needs.",
+      "Disputes (negotiable interests) vs conflicts (non-negotiable needs).",
+      "Feeds Azar's ‘needs deprivation’ precondition and the PIN onion's ‘need’ layer.",
+    ],
+    q: [["What are Burton's non-negotiable needs?", "Identity, security, recognition, autonomy (participation)."]] },
+
+  { id: "kelman", l: "Kelman & Mitchell", g: "H", t: "theorist",
+    s: "Kelman: Interactive Problem-Solving workshops (Israeli–Palestinian). Mitchell: the structure of conflict.",
+    p: ["Kelman's IPS = unofficial, facilitated dialogue among influential members of the parties (Track II).", "Mitchell: conflict structure — situation, attitudes, behaviour (a parallel to Galtung's triangle)."],
+    q: [["What is Kelman known for?", "Interactive Problem-Solving workshops, e.g. Israeli–Palestinian dialogue."]] },
+
+  { id: "supplementary", l: "Väyrynen · Augsburger · Northrup", g: "H", t: "theorist",
+    s: "Supplementary perspectives: conflict & social change; culture & mediation; identity dynamics.",
+    p: ["<b>Väyrynen:</b> conflict and social change (conflicts transform via actor, issue, rule, structure).", "<b>Augsburger:</b> culture and mediation.", "<b>Northrup:</b> identity dynamics in intractable conflict."],
+    q: [["Match Väyrynen, Augsburger, Northrup to their themes.", "Väyrynen – conflict and social change; Augsburger – culture and mediation; Northrup – identity dynamics."]] },
+
+  // ───────────── UNIT IV ─────────────
+  { id: "curle", l: "Curle's Progression Model", g: "R", t: "framework",
+    s: "Latent → confrontation → negotiation → sustainable peace.",
+    p: ["Moves from unbalanced power + low awareness to balanced relations.", "Connects to latent/manifest conflict and asymmetry."],
+    q: [["Stages of Curle's progression model?", "Latent conflict → confrontation → negotiation → sustainable peace."]] },
+
+  { id: "pyramid", l: "Lederach's Pyramid", g: "R", t: "framework",
+    s: "Top leadership · Middle-range leaders · Grassroots — sustainable peace needs all three.",
+    p: ["Answer to asymmetric conflicts: multi-track, not elite-to-elite only.", "Sri Lanka: top-heavy peace efforts (Norwegian mediation) neglected the other levels.", "Middle range is the hinge — connects top and grassroots."],
+    q: [["Three levels of Lederach's pyramid?", "Top leadership, middle-range leaders, grassroots."]] },
+
+  { id: "lund", l: "Lund's Conflict Lifecycle Curve", g: "R", t: "framework",
+    s: "Stable peace → unstable peace → crisis → war → and back again.",
+    p: ["Different interventions fit different points on the curve (prevention early, management at crisis, peacebuilding on the downslope).", "Links to Zartman's ripeness."],
+    q: [["Stages of Lund's curve?", "Stable peace → unstable peace → crisis → war → (de-escalation) back again."]] },
+
+  { id: "galtung_tri4", l: "Galtung's Conflict Triangle (Theory)", g: "R", t: "framework",
+    s: "In Unit IV the ABC triangle becomes a theory of transformation: empathy, non-violence, creativity.",
+    p: ["Today a mapping tool; in Unit IV a theory of transformation.", "Attitudes ↔ empathy · Behaviour ↔ non-violence · Contradiction ↔ creativity."],
+    q: [["How does the ABC triangle become a theory of transformation?", "Each corner gets a remedy: empathy (attitudes), non-violence (behaviour), creativity (contradiction)."]] },
+
+  // ───────────── CASES ─────────────
+  { id: "c_rwanda", l: "Rwanda 1994", g: "C", t: "case",
+    s: "Identity + asymmetric; colonial construction of ethnicity; elite mobilisation; UNAMIR failure.",
+    p: ["Belgian rule turned socio-economic distinctions into rigid ethnic identities.", "Elites used identity to mobilise and eliminate opposition — not ‘spontaneous ancient hatred’.", "International response shaped by Somalia failures.", "Multi-level: individual, group, national, international."],
+    q: [["What does Rwanda teach about conflict analysis?", "Conflict is rarely reducible to one cause; it operates at multiple levels; ethnicity was constructed (colonial) and instrumentalised (elites)."]] },
+  { id: "c_kashmir", l: "Kashmir", g: "C", t: "case", s: "Hybrid (territory + identity); symmetric interstate; satisfies PSC but interstate; ABC worked example.", p: ["ABC: grievances/narratives · confrontations/terrorism/CBMs · competing sovereignty claims."] },
+  { id: "c_srilanka", l: "Sri Lanka (1983–2009)", g: "C", t: "case", s: "Intra-state, identity-based, protracted; PSC ticks all four; Norwegian mediation; top-heavy peace.", p: ["Unit I: intra-state, identity, protracted.", "Unit II: management vs resolution; Norwegian mediation.", "Unit III: Burton/Azar needs; structural violence.", "Unit IV: Lund's curve; Lederach's pyramid — top-heavy efforts."] },
+  { id: "c_manipur", l: "Manipur (2023–)", g: "C", t: "case", s: "Meitei vs Kuki-Zo; hybrid identity + land; conflict tree case; contrast with Mizoram.", p: ["Trunk: violent breakdown & territorial separation since May 2023.", "Roots: land/resource competition, valley-hill inequality, ST status demand (Mar 2023), 40 valley/20 hill seats, Myanmar border, arms & drugs, collapse of trust.", "Branches: 258 deaths by Nov 2024, displacement, buffer zones, flare-ups.", "Two trunks: Meitei (immigration, narcotics, integrity; NRC, end SoO) vs Kuki-Zo (marginalisation, failed protection; separate administration)."] },
+  { id: "c_sudan", l: "Sudan (SAF vs RSF)", g: "C", t: "case", s: "PIN worked example; overlapping interest in humanitarian access; not ripe.", p: ["SAF (Burhan) vs RSF (Dagalo); Quartet (US, UAE, Saudi, Egypt) humanitarian truce Nov 2025.", "Issues: territory (Khartoum, Darfur, Kordofan, Blue Nile), RSF's future, humanitarian access, El Fasher accountability."] },
+  { id: "c_ukraine", l: "Russia–Ukraine", g: "C", t: "case", s: "ABC worked example — all three corners hot and locked; no hurting stalemate.", p: ["Entry points: attitudes (CBMs, humanitarian exchanges), behaviour (ceasefire, moratoria), contradiction (security guarantees, territory)."] },
+  { id: "c_sa", l: "South Africa", g: "C", t: "case", s: "Negative peace after 1994; TRC = controlled conflict; structural violence outlasts apartheid.", p: ["Transformation case: new constitution + TRC, yet among the world's most unequal societies."] },
+  { id: "c_ni", l: "Northern Ireland", g: "C", t: "case", s: "Good Friday Agreement 1998 — peace as an unfinished process.", p: ["Power-sharing; segregated schools & peace walls; Stormont suspended 2022–24; Brexit tensions."] },
+  { id: "c_colombia", l: "Colombia (2016)", g: "C", t: "case", s: "Detailed accord, reversible by politics; JEP; ~13,000 ex-FARC reintegrated.", p: ["Six chapters: rural reform, political participation, end of conflict, illicit drugs, victims, implementation & verification.", "2026: new president plans to dismantle implementation unit; hundreds of ex-combatants killed since 2016."] },
+  { id: "c_mizoram", l: "Mizoram Accord 1986", g: "C", t: "case", s: "Resolution that held — statehood + Art. 371G.", p: ["1959–60 Mautam famine → MNF; 1966 uprising, air strikes on Aizawl; 1986 Memorandum of Settlement (Laldenga); 1987 statehood."] },
+  { id: "c_armaz", l: "Armenia–Azerbaijan", g: "C", t: "case", s: "Danger of management; Wallensteen's tests: ‘a settlement in waiting’.", p: ["1994–2020 ceasefire (Minsk Group) → 2020 war → Sept 2023 Azerbaijan takes the rest, 100,000+ Armenians leave → Aug 2025 treaty initialled, unsigned."] },
+  { id: "c_gaza", l: "Gaza (2025–26)", g: "C", t: "case", s: "A ceasefire is management — peacebuilding is waiting.", p: ["Ceasefire 10 Oct 2025; Board of Peace $2.45bn plan; Israel controls ~60%; Hamas not disarmed; reconstruction needs ~$70bn."] },
+  { id: "c_indiachina", l: "India–China LAC", g: "C", t: "case", s: "Management in our neighbourhood — rules and channels that don't settle the boundary.", p: ["1993 & 1996 agreements, WMCC 2012, BDCA 2013, Galwan 2020, Oct 2024 Depsang/Demchok patrolling deal."] },
+  { id: "c_bougainville", l: "Bougainville", g: "C", t: "case", s: "Transformation takes decades.", p: ["1988–98 war over Panguna mine → 2001 agreement → 2019 referendum 97.7% independence → ratification pending in PNG parliament (2026)."] },
+  { id: "c_syria", l: "Syria", g: "C", t: "case", s: "Multi-level conflict: individual → societal → regional proxies → US–Russia.", p: [] },
+  { id: "c_campdavid", l: "Camp David 1978–79", g: "C", t: "case", s: "Positions were a wall, interests a door — demilitarised Sinai under Egyptian sovereignty.", p: [] },
+  { id: "c_cauvery", l: "Cauvery Dispute", g: "C", t: "case", s: "Interest + symmetric; tribunal adjudication between Karnataka and Tamil Nadu.", p: [] },
+  { id: "c_versailles", l: "Versailles vs Marshall Plan", g: "C", t: "case", s: "Negative peace with humiliation vs reconstruction with institutions.", p: [] },
+  { id: "c_somalia", l: "Somalia (UNITAF/UNOSOM II)", g: "C", t: "case", s: "Peace operations turned coercive; contested consent.", p: [] },
+  { id: "c_cambodia", l: "Cambodia (UNTAC)", g: "C", t: "case", s: "Multidimensional peacekeeping — elections, refugee return, transition.", p: [] },
+  { id: "c_civilrights", l: "US Civil Rights Movement", g: "C", t: "case", s: "Conflict as engine of positive change — Coser's functions in action.", p: [] },
+  { id: "c_naxal", l: "Naxalite Insurgency", g: "C", t: "case", s: "Asymmetric, resource/land grievance — PSC or purely interest-based? (open question).", p: [] },
+
+  // ───────────── LITERATURE REVIEW ─────────────
+  { id: "lr", l: "What a Literature Review Is", g: "L", t: "method",
+    s: "A scholarly conversation — NOT a book report, list of summaries, or annotated bibliography.",
+    p: [
+      "Why it matters in conflict studies: the field is <b>interdisciplinary, cumulative, divided by paradigms, politically charged, fast-evolving</b>.",
+      "A good review: shows existing knowledge, identifies debates & frameworks, reveals gaps, connects & extends, gives theoretical foundation, justifies design, establishes credibility.",
+    ],
+    q: [["What is a literature review NOT?", "Not a book report, not a list of summaries, not an annotated bibliography (‘Smith argues X, Jones argues Y’)."],
+        ["Five reasons lit reviews matter in conflict studies?", "The field is interdisciplinary, cumulative, divided by paradigms, politically charged, and evolves rapidly."]] },
+  { id: "lr_func", l: "Five Functions of a Lit Review", g: "L", t: "method",
+    s: "Context · Gaps · Theoretical foundation · Research design · Credibility.",
+    p: ["<b>1. Context:</b> historical, theoretical, empirical, methodological.", "<b>2. Gaps</b> — justify your research.", "<b>3. Theoretical foundation:</b> theories to test, apply, challenge, synthesise, develop.", "<b>4. Research design:</b> methods, data sources, measurement, techniques, challenges.", "<b>5. Credibility.</b>"],
+    q: [["Five functions of a literature review?", "Establishing context; identifying gaps; providing theoretical foundation; informing research design; establishing credibility."]] },
+  { id: "lr_gaps", l: "Types of Gaps", g: "L", t: "method",
+    s: "Empirical · Theoretical · Methodological · Contextual.",
+    p: ["<b>Empirical:</b> cases/contexts not studied.", "<b>Theoretical:</b> aspects unexplained by theory.", "<b>Methodological:</b> answerable only with new methods.", "<b>Contextual:</b> theories not tested in certain contexts (e.g. Mizoram model in Manipur)."],
+    q: [["Four types of research gaps?", "Empirical, theoretical, methodological, contextual."]] },
+  { id: "lr_types", l: "Six Types of Lit Reviews", g: "L", t: "method",
+    s: "Stand-alone · Thesis · Theoretical · Methodological · Systematic · Scoping.",
+    p: ["<b>Stand-alone:</b> whole fields (Annual Review; ‘Civil War: What Do We Know?’).", "<b>Thesis:</b> 20–30% of thesis; focused.", "<b>Theoretical/conceptual:</b> compare theories (rational choice vs constructivist vs feminist).", "<b>Methodological:</b> e.g. measuring civilian casualties.", "<b>Systematic:</b> pre-defined criteria, coding (peacekeeping effectiveness across UN missions).", "<b>Scoping:</b> emerging topics (social media & conflict)."],
+    q: [["Difference between systematic and scoping reviews?", "Systematic: all studies meeting pre-defined criteria on a specific question, coded and synthesised. Scoping: broader, exploratory mapping of an emerging topic."]] },
+  { id: "lr_levels", l: "Five Levels of Engagement", g: "L", t: "method",
+    s: "Summary → Comparison → Synthesis → Critical analysis → Theoretical contribution.",
+    p: ["<b>1 Summary</b> — insufficient for MA.", "<b>2 Comparison</b> — ‘While Smith…, Jones…’.", "<b>3 Synthesis</b> — thematic camps.", "<b>4 Critical analysis</b> — ‘illuminates X, overlooks Y, assumes Z’.", "<b>5 Theoretical contribution</b> — new frameworks."],
+    q: [["Five levels of engagement in a literature review?", "Summary, comparison, synthesis, critical analysis, theoretical contribution. Level 1 is insufficient for MA work."]] },
+  { id: "lr_vs_tf", l: "Lit Review vs Theoretical Framework", g: "L", t: "method",
+    s: "Lit review = broad survey of the field. Theoretical framework = the specific conceptual tools YOU use.", p: [],
+    q: [["Literature review vs theoretical framework?", "The literature review surveys what has been studied, found, debated, missed (broad); the theoretical framework presents the specific theories and concepts guiding your research (narrow)."]] },
+  { id: "lr_purposes", l: "Purposes in Conflict Research", g: "L", t: "method",
+    s: "Map debates · Document patterns · Policy relevance · Reveal normative assumptions · Trace intellectual history.",
+    p: ["<b>Debates:</b> greed vs grievance; commitment problems vs bargaining failure; structure vs agency; primordialist vs constructivist.", "<b>Normative assumptions:</b> liberal peacebuilding, Western bias in TJ, gendered assumptions, state-centrism.", "<b>History:</b> interstate → intrastate; state-centric → human security; traditional → robust PK; state → transitional justice."],
+    q: [["Give two normative assumptions a lit review can reveal in conflict research.", "Liberal peacebuilding assumptions; Western bias in transitional justice; gendered assumptions; state-centric frameworks marginalising non-state actors."]] },
+  { id: "lr_search", l: "Search Process (8 steps)", g: "L", t: "method",
+    s: "Systematic · Iterative · Comprehensive · Strategic.",
+    p: ["1 Define parameters · 2 Starting points · 3 Databases · 4 Citation chaining · 5 Author tracking · 6 Journal scanning · 7 Grey literature & policy · 8 Alerts."],
+    q: [["Four qualities of effective literature searching?", "Systematic, iterative, comprehensive (not exhaustive), strategic."]] },
+  { id: "lr_org", l: "Seven Organising Strategies", g: "L", t: "method",
+    s: "Chronological · Thematic · Theoretical · Methodological · Debate · Gap-focused · Funnel.",
+    p: ["<b>Funnel</b> (general → specific) is recommended for most MA theses: civil war → termination → third-party guarantees → in African contexts.", "Model peacekeeping review combines: chronological → thematic → debate → methodological → gap-focused."],
+    q: [["Which organising strategy suits most MA theses?", "The funnel (general to specific)."]] },
+];
+
+const EDGES = [
+  // foundations
+  ["conflict", "coser"], ["conflict", "boulding"], ["conflict", "galtung_process"], ["conflict", "neutral"], ["conflict", "levels"],
+  ["conflict", "issues"], ["conflict", "latent"], ["conflict", "ucdp"], ["conflict", "greed"], ["conflict", "functions"],
+  ["peace", "classic_peace"], ["peace", "negpos"], ["peace", "cultural_peace"], ["peace", "liberal_peace"], ["peace", "peace_process"],
+  ["conflict", "peace", "dialectical"], ["functions", "constructive"], ["coser", "functions"], ["boulding", "pin", "creative solutions"],
+  ["galtung_process", "abc", "basis of"], ["galtung_process", "violence"], ["galtung_process", "negpos"],
+  ["negpos", "violence"], ["violence", "abc", "≈ heuristic"], ["violence", "tree", "iceberg"], ["neutral", "c_civilrights"], ["functions", "c_civilrights"],
+  ["constructive", "transformation"], ["constructive", "c_sa"], ["peace_justice", "tj"], ["tj", "pb_dims"], ["peace_process", "c_ni"], ["peace_process", "transformation"],
+  ["negpos", "c_sa"], ["negpos", "c_versailles"], ["liberal_peace", "local_turn"], ["cultural_peace", "local_turn"], ["peace", "peace_justice"],
+  ["levels", "c_syria"], ["levels", "c_rwanda"], ["issues", "identity"], ["issues", "interest"], ["greed", "interest"], ["latent", "abc"], ["latent", "preventive"],
+  ["latent", "curle"], ["contemporary", "conflict"], ["ucdp", "levels"],
+  // typologies
+  ["typology_why", "identity"], ["typology_why", "interest"], ["typology_why", "symasym"], ["identity", "sit"], ["identity", "ethnicity"],
+  ["identity", "compensation"], ["interest", "compensation"], ["symasym", "weak"], ["matrix", "identity"], ["matrix", "symasym"], ["matrix", "interest"],
+  ["psc", "identity", "communal content"], ["psc", "symasym", "asymmetric"], ["psc", "burton", "needs"], ["psc", "c_srilanka"], ["psc", "c_kashmir"],
+  ["symasym", "pyramid", "multi-track"], ["ethnicity", "c_rwanda"], ["identity", "c_rwanda"], ["interest", "c_cauvery"], ["compensation", "c_kashmir"],
+  ["compensation", "c_manipur"], ["matrix", "c_naxal"], ["weak", "cultural_peace", "satyagraha"], ["typology_why", "issues"],
+  // dynamics
+  ["escalation", "ripeness"], ["ripeness", "management", "not ripe → manage"], ["ripeness", "resolution", "assumes"], ["ripeness", "lund"],
+  ["ripeness", "c_ukraine"], ["ripeness", "c_sudan"], ["escalation", "management"], ["escalation", "abc"],
+  // mapping
+  ["why_map", "abc"], ["why_map", "tree"], ["why_map", "stakeholder"], ["stakeholder", "pin"], ["workflow", "abc"], ["workflow", "tree"], ["workflow", "pin"],
+  ["workflow", "matrix"], ["workflow", "escalation"], ["abc", "c_kashmir"], ["abc", "c_ukraine"], ["tree", "c_manipur"], ["pin", "c_campdavid"], ["pin", "c_sudan"],
+  ["pin", "burton", "need layer"], ["abc", "galtung_tri4"], ["compensation", "abc", "find the C"], ["stakeholder", "c_sudan"],
+  // interventions
+  ["three_q", "management"], ["three_q", "resolution"], ["three_q", "transformation"], ["three_q", "peacebuilding"], ["compare_mrt", "management"],
+  ["compare_mrt", "resolution"], ["compare_mrt", "transformation"], ["management", "abc", "Behaviour"], ["resolution", "abc", "Contradiction"],
+  ["resolution", "wallensteen"], ["resolution", "burton"], ["resolution", "c_mizoram"], ["management", "c_indiachina"], ["management", "c_armaz"],
+  ["management", "c_gaza"], ["wallensteen", "c_armaz"], ["transformation", "c_sa"], ["transformation", "c_ni"], ["transformation", "c_bougainville"],
+  ["transformation", "pyramid"], ["compare_mrt", "negpos"], ["resolution", "symasym", "limit: asymmetry"], ["management", "peacekeeping"], ["management", "psc"],
+  // peacebuilding
+  ["peacebuilding", "pb_dims"], ["peacebuilding", "pb_dilemmas"], ["peacebuilding", "un_pb"], ["peacebuilding", "local_turn"], ["peacebuilding", "negpos", "aims at positive"],
+  ["pb_dims", "c_colombia"], ["pb_dims", "c_gaza"], ["pb_dilemmas", "peace_justice"], ["local_turn", "c_mizoram"], ["local_turn", "c_manipur"], ["c_mizoram", "c_manipur", "does it travel?"],
+  ["peacebuilding", "agenda"], ["peacebuilding", "c_colombia"],
+  // UN ops
+  ["agenda", "preventive"], ["agenda", "peacemaking"], ["agenda", "peacekeeping"], ["agenda", "enforcement", "para 44"], ["peacekeeping", "pk_gen"], ["peacekeeping", "pk_fail"],
+  ["peacekeeping", "enforcement", "≠ robust PK"], ["peacemaking", "c_colombia"], ["pk_fail", "c_rwanda"], ["pk_fail", "c_somalia"], ["pk_gen", "c_cambodia"],
+  ["enforcement", "c_somalia"], ["peacemaking", "kelman"], ["peacemaking", "resolution"],
+  // theory & frameworks
+  ["burton", "kelman"], ["burton", "supplementary"], ["curle", "symasym"], ["pyramid", "c_srilanka"], ["lund", "c_srilanka"], ["lund", "preventive"],
+  ["galtung_tri4", "transformation"], ["supplementary", "neutral"], ["supplementary", "cultural_peace"],
+  // lit review
+  ["lr", "lr_func"], ["lr", "lr_types"], ["lr", "lr_levels"], ["lr", "lr_vs_tf"], ["lr", "lr_purposes"], ["lr", "lr_search"], ["lr", "lr_org"], ["lr_func", "lr_gaps"],
+  ["lr_purposes", "greed", "debate"], ["lr_purposes", "ethnicity", "debate"], ["lr_purposes", "liberal_peace", "assumption"], ["lr_types", "pk_gen", "systematic review eg"],
+  ["lr_gaps", "local_turn", "contextual gap"],
+];
+
+// Essay / long-answer practice — o = outline, n = nodes to revise
+const ESSAYS = [
+  { q: "‘How we define conflict shapes how we respond to it.’ Discuss with reference to Coser, Boulding and Galtung.",
+    o: ["Coser: zero-sum struggle → responses aim at defeat/containment", "Boulding: incompatibility → space for creative solutions (PIN)", "Galtung: process (ABC) → respond to attitudes, behaviour AND contradiction", "Synthesis definition; latent vs manifest → prevention", "Conclude: ontological neutrality → transformation, not elimination"],
+    n: ["coser", "boulding", "galtung_process", "conflict", "neutral", "abc"] },
+  { q: "Is negative peace enough? Use Galtung's typology of violence and at least two cases.",
+    o: ["Define negative vs positive peace", "Direct / structural / cultural violence + iceberg", "South Africa post-1994; Versailles vs Marshall Plan", "Relapse risk ~40%; sustainable peace framework", "Link to management vs peacebuilding"],
+    n: ["negpos", "violence", "c_sa", "c_versailles", "peace_process", "peacebuilding"] },
+  { q: "Apply Azar's theory of Protracted Social Conflict to Sri Lanka. Does Kashmir fit as neatly?",
+    o: ["Four preconditions with evidence", "PSC ≈ identity-based + asymmetric", "Kashmir satisfies all four BUT is interstate", "Implications: why ordinary diplomacy fails; need for needs-based resolution & multi-track"],
+    n: ["psc", "c_srilanka", "c_kashmir", "burton", "symasym", "pyramid"] },
+  { q: "Using the two-axis typology, classify Cauvery, Israel–Palestine, Northern Ireland and the Naxalite insurgency.",
+    o: ["Explain both axes and why they're independent", "Compensation test for identity vs interest", "Place each case + justify", "Caution: cells migrate over time"],
+    n: ["matrix", "identity", "interest", "symasym", "compensation", "c_naxal", "c_cauvery"] },
+  { q: "Produce a triple map (ABC + Conflict Tree + PIN) of a live conflict and explain what each tool reveals that the others miss.",
+    o: ["Why map + limits (do no harm)", "ABC cycle & entry points", "Tree: roots vs branches; whose trunk?", "PIN: positions incompatible, needs compatible", "Overlay type, escalation, ripeness; redraw"],
+    n: ["why_map", "abc", "tree", "pin", "stakeholder", "workflow"] },
+  { q: "‘Management, resolution and transformation are layers, not alternatives.’ Evaluate.",
+    o: ["Three questions: goal, horizon, ownership", "Each approach: ABC target, tools, success test, risk", "Cases: India–China, Mizoram, Bougainville/South Africa", "Wallensteen's tests", "Critiques of each; conclusion"],
+    n: ["three_q", "management", "resolution", "transformation", "compare_mrt", "wallensteen"] },
+  { q: "Why does peacebuilding so often disappoint? Discuss the liberal peace critique and the local turn.",
+    o: ["Definition & history (Galtung 1975 → 2025 review)", "Four dimensions & dilemmas", "Liberal peace: Kant → 1990s template; Paris, Richmond", "Local turn: Mac Ginty, Autesserre; Fortna's counterpoint", "Colombia: reversible by politics"],
+    n: ["peacebuilding", "pb_dims", "pb_dilemmas", "liberal_peace", "local_turn", "c_colombia"] },
+  { q: "Distinguish peacekeeping from peace enforcement. Can peace be imposed?",
+    o: ["Agenda for Peace framework; para 20 vs para 44", "PK principles: consent, impartiality, minimal force", "Chapter VI vs VII; Arts 39/41/42", "Cases: Korea, Kuwait, Somalia; failures Rwanda/Srebrenica", "Military victory ≠ resolution"],
+    n: ["agenda", "peacekeeping", "enforcement", "pk_fail", "c_somalia"] },
+  { q: "Peace vs justice: is it a false choice? Use transitional justice cases.",
+    o: ["The dilemma", "Four TJ mechanisms + pros/cons", "Chile / Argentina / Sierra Leone / South Africa TRC", "Combination & sequencing; ‘whose peace, whose justice?’"],
+    n: ["peace_justice", "tj", "c_sa", "pb_dilemmas"] },
+  { q: "Design a literature review on peacekeeping effectiveness for an MA thesis.",
+    o: ["Lit review ≠ annotated bibliography", "Functions & gap types", "Organising strategy: funnel + mixed (chronological → thematic → debate → methods → gaps)", "Aim for levels 3–5 of engagement"],
+    n: ["lr", "lr_func", "lr_gaps", "lr_org", "lr_levels", "pk_gen"] },
+];
+</script>
+<script>
+(() => {
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const byId = {}; NODES.forEach((n, i) => { n.i = i; byId[n.id] = n; n.nb = []; });
+  EDGES.forEach(e => { const a = byId[e[0]], b = byId[e[1]]; if (!a || !b) { console.warn('bad edge', e); return; } a.nb.push(b); b.nb.push(a); });
+  const groupKeys = Object.keys(GROUPS);
+  let hover = null, sel = null, drag = null, focusGroup = null, matches = null;
+
+  // ---------- mastery (localStorage) ----------
+  const KEY = 'ccrp_mastery_v1';
+  let M = {}; try { M = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  const setM = (id, v) => { M[id] = v; localStorage.setItem(KEY, JSON.stringify(M)); updateProgress(); if (sel && sel.id === id) renderPanel(sel); };
+  const studyNodes = NODES.filter(n => n.g !== 'C');
+  function updateProgress() {
+    const tot = studyNodes.length; let g = 0, s = 0;
+    studyNodes.forEach(n => { if (M[n.id] === 2) g++; else if (M[n.id] === 1) s++; });
+    document.getElementById('ptxt').textContent = `${g} mastered · ${s} shaky · ${tot - g - s} new`;
+    document.getElementById('bar').innerHTML = `<i style="width:${g/tot*100}%;background:#2ee6a8"></i><i style="width:${s/tot*100}%;background:#ffb020"></i>`;
+  }
+
+  // ---------- layout ----------
+  const ring = ['F','T','D','M','I','B','U','H','R','L'];
+  const anchors = {}; const R = 820;
+  ring.forEach((g, k) => { const a = -Math.PI/2 + k / ring.length * Math.PI * 2; anchors[g] = { x: Math.cos(a) * R * 1.25, y: Math.sin(a) * R }; });
+  anchors.C = { x: 0, y: 0 };
+  NODES.forEach(n => {
+    const a = anchors[n.g]; n.x = a.x + (Math.random() - .5) * 200; n.y = a.y + (Math.random() - .5) * 200; n.vx = 0; n.vy = 0;
+    n.r = n.hub ? 17 : n.g === 'C' ? 5 + Math.min(n.nb.length, 6) * .9 : 5.5 + Math.sqrt(n.nb.length) * 2.3;
+    n.col = GROUPS[n.g].color;
+  });
+  let alpha = 1;
+  function tick() {
+    if (alpha < 0.002) return; alpha *= 0.985;
+    const N = NODES.length;
+    for (let i = 0; i < N; i++) { const a = NODES[i];
+      for (let j = i + 1; j < N; j++) { const b = NODES[j];
+        let dx = a.x - b.x, dy = a.y - b.y, d2 = dx*dx + dy*dy + 0.01; if (d2 > 160000) continue;
+        const same = a.g === b.g; const f = (same ? 2600 : 4200) / d2; const d = Math.sqrt(d2);
+        dx /= d; dy /= d; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f; } }
+    EDGES.forEach(e => { const a = byId[e[0]], b = byId[e[1]]; if (!a || !b) return;
+      const same = a.g === b.g; const L = same ? 95 : 260, k = same ? 0.02 : 0.004;
+      let dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx*dx + dy*dy) || 1; const f = (d - L) * k;
+      dx /= d; dy /= d; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f; });
+    NODES.forEach(n => { const a = anchors[n.g]; const k = n.g === 'C' ? 0.004 : 0.012;
+      n.vx += (a.x - n.x) * k; n.vy += (a.y - n.y) * k;
+      if (n === drag) { n.vx = n.vy = 0; return; }
+      n.vx *= 0.82; n.vy *= 0.82; n.x += n.vx * alpha * 1.6; n.y += n.vy * alpha * 1.6; });
+  }
+  for (let i = 0; i < 400; i++) tick();
+
+  // ---------- camera ----------
+  let W, H, DPR; const cam = { x: 0, y: 0, s: .45 }, camT = { x: 0, y: 0, s: .45 };
+  function resize() { DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  addEventListener('resize', resize); resize();
+  const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
+  const toWorld = (sx, sy) => [(sx - W / 2) / cam.s + cam.x, (sy - H / 2) / cam.s + cam.y];
+  function fit(nodes = NODES) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    nodes.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
+    const leftPad = innerWidth > 800 ? 250 : 20, rightPad = panelOpen() ? Math.min(480, W) : 20;
+    const aw = W - leftPad - rightPad, ah = H - 120;
+    camT.s = Math.min(1.6, Math.min(aw / (x1 - x0 + 160), ah / (y1 - y0 + 160)));
+    camT.x = (x0 + x1) / 2 - (leftPad - rightPad) / 2 / camT.s; camT.y = (y0 + y1) / 2 - 20 / camT.s;
+  }
+  function focusNode(n) {
+    const rightPad = panelOpen() ? Math.min(480, W) : 0;
+    camT.s = Math.max(camT.s, 0.95); camT.x = n.x + rightPad / 2 / camT.s; camT.y = n.y;
+  }
+
+  // ---------- stars ----------
+  const stars = Array.from({ length: 380 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, z: Math.random() * .6 + .2 }));
+
+  // ---------- state ----------
+  // (state declared at top)
+  const panel = document.getElementById('panel');
+  const panelOpen = () => panel.classList.contains('open');
+  function isLit(n) {
+    if (matches) return matches.has(n);
+    if (focusGroup) return n.g === focusGroup || n.nb.some(m => m.g === focusGroup && n.g === 'C');
+    return true;
+  }
+
+  // ---------- draw ----------
+  function starPath(x, y, r) { ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2, rr = k % 2 ? r * .42 : r * 1.35; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+  function hexA(hex, a) { const v = parseInt(hex.slice(1), 16); return `rgba(${v >> 16},${v >> 8 & 255},${v & 255},${a})`; }
+  function draw(t) {
+    tick();
+    for (const k of ['x', 'y', 's']) cam[k] += (camT[k] - cam[k]) * 0.14;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const g = ctx.createRadialGradient(W * .5, H * .45, 0, W * .5, H * .5, Math.max(W, H) * .8);
+    g.addColorStop(0, '#111a36'); g.addColorStop(1, '#05070f'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    stars.forEach(s => { const px = ((s.x * W - cam.x * cam.s * s.z * .15) % W + W) % W, py = ((s.y * H - cam.y * cam.s * s.z * .15) % H + H) % H;
+      ctx.fillStyle = `rgba(200,215,255,${.25 + .35 * Math.sin(t / 900 + s.p) ** 2})`; ctx.beginPath(); ctx.arc(px, py, s.r, 0, 6.28); ctx.fill(); });
+
+    const act = sel || hover; const near = act ? new Set([act, ...act.nb]) : null;
+
+    // group labels
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    groupKeys.forEach(gk => { const ns = NODES.filter(n => n.g === gk); let cx = 0, cy = 0, my = 1e9; ns.forEach(n => { cx += n.x; cy += n.y; my = Math.min(my, n.y); }); cx /= ns.length; cy /= ns.length;
+      const [sx, sy] = toScreen(cx, gk === 'C' ? cy : my - 55); const dim = (focusGroup && focusGroup !== gk) || matches;
+      ctx.font = `600 ${Math.max(11, Math.min(22, 26 * cam.s))}px Segoe UI, system-ui`; ctx.fillStyle = hexA(GROUPS[gk].color, dim ? .12 : gk === 'C' ? .22 : .5);
+      ctx.fillText(GROUPS[gk].name.toUpperCase(), sx, gk === 'C' ? sy + 175 * cam.s : sy); });
+
+    // edges
+    EDGES.forEach(e => { const a = byId[e[0]], b = byId[e[1]]; if (!a || !b) return;
+      const [x1, y1] = toScreen(a.x, a.y), [x2, y2] = toScreen(b.x, b.y);
+      const hot = act && (a === act || b === act);
+      const lit = isLit(a) && isLit(b);
+      ctx.strokeStyle = hot ? hexA(act.col, .85) : (act ? 'rgba(160,180,230,0.04)' : lit ? (a.g === b.g ? hexA(a.col, .28) : 'rgba(160,180,230,0.10)') : 'rgba(160,180,230,0.03)');
+      ctx.lineWidth = hot ? 1.8 : 1; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      if (hot && e[2]) { ctx.font = '11px Segoe UI'; ctx.fillStyle = '#ffe6a6'; ctx.fillText(e[2], (x1 + x2) / 2, (y1 + y2) / 2 - 7); } });
+
+    // nodes
+    NODES.forEach(n => { const [x, y] = toScreen(n.x, n.y); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+      const r = n.r * Math.max(.55, Math.min(1.5, cam.s * 1.4)); const dim = (near && !near.has(n)) || !isLit(n);
+      const m = M[n.id] || 0; const pulse = 1 + .08 * Math.sin(t / 400 + n.i);
+      ctx.globalAlpha = dim ? .18 : 1;
+      ctx.shadowColor = n.col; ctx.shadowBlur = dim ? 0 : (n === act ? 30 : m === 2 ? 18 : 10);
+      ctx.fillStyle = m === 0 && n.g !== 'C' ? hexA(n.col, .55) : n.col;
+      if (n.t === 'case') starPath(x, y, r * pulse); else { ctx.beginPath(); ctx.arc(x, y, r * (n === act ? pulse : 1), 0, 6.28); }
+      ctx.fill(); ctx.shadowBlur = 0;
+      if (n.g !== 'C') { ctx.lineWidth = 2; ctx.strokeStyle = m === 2 ? '#2ee6a8' : m === 1 ? '#ffb020' : 'rgba(85,97,125,.9)'; ctx.beginPath(); ctx.arc(x, y, r + 3.5, 0, 6.28); ctx.stroke(); }
+      if (n === sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, r + 9, t / 300, t / 300 + 6.28); ctx.stroke(); ctx.setLineDash([]); }
+      const showLabel = n.hub || cam.s > .62 || (near && near.has(n)) || (matches && matches.has(n)) || (focusGroup && n.g === focusGroup && cam.s > .4);
+      if (showLabel && !(dim && !n.hub)) { ctx.font = `${n.hub ? '700 15px' : (n === act ? '600 13.5px' : '12px')} Segoe UI, system-ui`; ctx.fillStyle = n.g === 'C' ? '#cbd5e6' : '#eef3ff';
+        ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(5,8,16,.85)'; ctx.strokeText(n.l, x, y + r + 13); ctx.fillText(n.l, x, y + r + 13); }
+      ctx.globalAlpha = 1; });
+    requestAnimationFrame(draw);
+  }
+
+  // ---------- interaction ----------
+  function pick(sx, sy) { let best = null, bd = 1e9; NODES.forEach(n => { const [x, y] = toScreen(n.x, n.y); const d = Math.hypot(x - sx, y - sy); const r = n.r * Math.max(.55, Math.min(1.5, cam.s * 1.4)) + 6; if (d < r && d < bd) { bd = d; best = n; } }); return best; }
+  let down = null; const tip = document.getElementById('tooltip');
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const n = pick(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, cx: camT.x, cy: camT.y, n, moved: false }; if (n) { drag = n; } cv.classList.add('dragging'); });
+  cv.addEventListener('pointermove', e => {
+    if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 4) down.moved = true;
+      if (drag && down.moved) { const [wx, wy] = toWorld(e.clientX, e.clientY); drag.x = wx; drag.y = wy; alpha = Math.max(alpha, .3); }
+      else if (!drag) { camT.x = down.cx - dx / cam.s; camT.y = down.cy - dy / cam.s; cam.x = camT.x; cam.y = camT.y; }
+      tip.style.display = 'none'; return; }
+    const n = pick(e.clientX, e.clientY); hover = n; cv.style.cursor = n ? 'pointer' : 'grab';
+    if (n) { tip.innerHTML = `<b style="color:${n.col}">${n.l}</b>${n.s}`; tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, W - 310) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; } else tip.style.display = 'none';
+  });
+  cv.addEventListener('pointerup', e => { cv.classList.remove('dragging'); if (down && !down.moved) { const n = pick(e.clientX, e.clientY); if (n) openNode(n); else if (sel) { closePanel(); } } drag = null; down = null; });
+  cv.addEventListener('pointerleave', () => { hover = null; tip.style.display = 'none'; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); const [wx, wy] = toWorld(e.clientX, e.clientY); const f = Math.exp(-e.deltaY * 0.0015);
+    camT.s = Math.max(.15, Math.min(3, camT.s * f)); camT.x = wx - (e.clientX - W / 2) / camT.s; camT.y = wy - (e.clientY - H / 2) / camT.s; }, { passive: false });
+
+  // ---------- panel ----------
+  const order = NODES; // course order
+  function chip(n) { return `<span class="chip" data-id="${n.id}" style="border-color:${n.col};color:${n.col}">${n.t === 'case' ? '✦ ' : ''}${n.l}</span>`; }
+  function renderPanel(n) {
+    const G = GROUPS[n.g];
+    document.getElementById('pCrumbs').innerHTML = `<b style="background:${n.col}">${G.short}</b> ${n.t}`;
+    document.getElementById('pTitle').textContent = n.l; document.getElementById('pTitle').style.color = n.col;
+    document.getElementById('pSum').textContent = n.s;
+    let h = '';
+    if (n.p && n.p.length) h += `<div class="sec">Key points</div><ul>${n.p.map(p => `<li>${p}</li>`).join('')}</ul>`;
+    if (n.tb) h += `<div class="sec">At a glance</div>${n.tb}`;
+    if (n.ex) h += `<div class="sec">Exam angle</div><div class="tip">★ ${n.ex}</div>`;
+    const cases = n.nb.filter(m => m.g === 'C' && n.g !== 'C'), rel = n.nb.filter(m => !(m.g === 'C' && n.g !== 'C'));
+    const lbl = m => { const e = EDGES.find(e => (e[0] === n.id && e[1] === m.id) || (e[1] === n.id && e[0] === m.id)); return e && e[2] ? ` <span style="color:var(--mute);font-size:11px">(${e[2]})</span>` : ''; };
+    if (rel.length) h += `<div class="sec">Connected ideas</div><div class="chips">${rel.map(m => chip(m)).join('')}</div>`;
+    if (cases.length) h += `<div class="sec">Cases to cite</div><div class="chips">${cases.map(m => chip(m)).join('')}</div>`;
+    const links = n.nb.filter(m => EDGES.some(e => e[2] && ((e[0] === n.id && e[1] === m.id) || (e[1] === n.id && e[0] === m.id))));
+    if (links.length) h += `<div style="margin-top:6px;font-size:12px;color:var(--mute)">${links.map(m => `${m.l}${lbl(m)}`).join(' · ')}</div>`;
+    if (n.q && n.q.length) h += `<div class="sec">Test yourself (click to reveal)</div>${n.q.map(([q, a]) => `<div class="card"><div class="qq">${q}</div><div class="a">${a}</div></div>`).join('')}`;
+    if (n.g !== 'C') { const m = M[n.id] || 0;
+      h += `<div class="sec">How well do you know this?</div><div class="mast">
+        <button data-m="0" class="${m === 0 ? 'on' : ''}">New</button><button data-m="1" class="${m === 1 ? 'on' : ''}">Shaky</button><button data-m="2" class="${m === 2 ? 'on' : ''}">Mastered ✓</button></div>`; }
+    h += `<div style="margin-top:16px;font-size:11px;color:var(--mute)">Source: ${G.src}</div>`;
+    const body = document.getElementById('pBody'); body.innerHTML = h; body.scrollTop = 0;
+    body.querySelectorAll('.chip').forEach(c => c.onclick = () => openNode(byId[c.dataset.id]));
+    body.querySelectorAll('.card').forEach(c => c.onclick = () => c.classList.toggle('show'));
+    body.querySelectorAll('.mast button').forEach(b => b.onclick = () => setM(n.id, +b.dataset.m));
+    document.getElementById('pPos').textContent = `${n.i + 1} / ${order.length}`;
+  }
+  function openNode(n) { sel = n; panel.classList.add('open'); renderPanel(n); focusNode(n); document.getElementById('hint').style.display = 'none'; }
+  function closePanel() { sel = null; panel.classList.remove('open'); }
+  document.getElementById('pClose').onclick = closePanel;
+  document.getElementById('pPrev').onclick = () => sel && openNode(order[(sel.i - 1 + order.length) % order.length]);
+  document.getElementById('pNext').onclick = () => sel && openNode(order[(sel.i + 1) % order.length]);
+  document.getElementById('btnPath').onclick = () => { const first = studyNodes.find(n => !M[n.id]) || NODES[0]; openNode(first); };
+  document.getElementById('btnFit').onclick = () => { focusGroup = null; matches = null; document.getElementById('search').value = ''; renderLegend(); fit(); };
+
+  // ---------- legend ----------
+  function renderLegend() {
+    const el = document.getElementById('lgList');
+    el.innerHTML = groupKeys.map(g => { const ns = NODES.filter(n => n.g === g); const done = ns.filter(n => M[n.id] === 2).length;
+      return `<div class="lg ${focusGroup === g ? 'on' : ''}" data-g="${g}"><span class="dot" style="background:${GROUPS[g].color};color:${GROUPS[g].color}"></span>${GROUPS[g].short}<span class="ct">${g === 'C' ? ns.length : done + '/' + ns.length}</span></div>`; }).join('');
+    el.querySelectorAll('.lg').forEach(d => d.onclick = () => { const g = d.dataset.g; focusGroup = focusGroup === g ? null : g; matches = null; renderLegend();
+      fit(focusGroup ? NODES.filter(n => n.g === focusGroup) : NODES); });
+  }
+
+  // ---------- search ----------
+  const sIn = document.getElementById('search');
+  sIn.addEventListener('input', () => { const q = sIn.value.trim().toLowerCase(); if (!q) { matches = null; return; }
+    const strip = s => (s || '').replace(/<[^>]+>/g, '').toLowerCase();
+    matches = new Set(NODES.filter(n => n.l.toLowerCase().includes(q) || strip(n.s).includes(q) || (n.p || []).some(p => strip(p).includes(q)) || strip(n.tb).includes(q))); });
+  sIn.addEventListener('keydown', e => { if (e.key === 'Enter' && matches && matches.size) { const best = [...matches].sort((a, b) => (b.l.toLowerCase().includes(sIn.value.toLowerCase())) - (a.l.toLowerCase().includes(sIn.value.toLowerCase())))[0]; openNode(best); }
+    if (e.key === 'Escape') { sIn.value = ''; matches = null; sIn.blur(); } });
+  addEventListener('keydown', e => { if (document.activeElement === sIn) return;
+    if (e.key === '/') { e.preventDefault(); sIn.focus(); }
+    if (e.key === 'Escape') { document.querySelectorAll('.overlay.open').forEach(o => o.classList.remove('open')); closePanel(); }
+    if (sel && e.key === 'ArrowRight') document.getElementById('pNext').click();
+    if (sel && e.key === 'ArrowLeft') document.getElementById('pPrev').click(); });
+
+  // ---------- flashcards ----------
+  const ov = document.getElementById('ovCards'); let deck = [], di = 0, stats = { y: 0, n: 0 };
+  function buildDeck() { const weak = document.getElementById('fcWeak').checked;
+    deck = []; NODES.forEach(n => { if (focusGroup && n.g !== focusGroup) return; if (weak && M[n.id] === 2) return; (n.q || []).forEach(q => deck.push({ n, q })); });
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    di = 0; stats = { y: 0, n: 0 };
+    document.getElementById('fcScope').textContent = focusGroup ? `Scope: ${GROUPS[focusGroup].name}` : 'Scope: all units (focus a constellation on the left to narrow)';
+    showCard(); }
+  function showCard() {
+    const fc = document.getElementById('fc'); fc.classList.remove('show'); const btns = document.getElementById('fcBtns');
+    if (di >= deck.length) { document.getElementById('fcQ').innerHTML = deck.length ? `Deck done 🎉<br><span style="font-size:15px;color:var(--mute)">${stats.y} known · ${stats.n} to revise</span>` : 'No cards in this scope.';
+      document.getElementById('fcA').textContent = ''; btns.innerHTML = '<button id="fcAgain">Shuffle again</button>'; document.getElementById('fcAgain').onclick = buildDeck; document.getElementById('fcCount').textContent = ''; return; }
+    const c = deck[di]; document.getElementById('fcQ').innerHTML = `<div style="font-size:12px;color:${c.n.col};margin-bottom:10px">${c.n.l}</div>${c.q[0]}`;
+    document.getElementById('fcA').innerHTML = c.q[1];
+    btns.innerHTML = '<button id="fcShow" class="on">Show answer (space)</button>';
+    document.getElementById('fcShow').onclick = reveal;
+    document.getElementById('fcCount').textContent = `Card ${di + 1} of ${deck.length} · ✓ ${stats.y} · ✗ ${stats.n}`;
+    document.getElementById('fcOpen').onclick = ev => { ev.preventDefault(); ov.classList.remove('open'); openNode(c.n); };
+  }
+  function reveal() { const fc = document.getElementById('fc'); if (fc.classList.contains('show') || di >= deck.length) return; fc.classList.add('show');
+    document.getElementById('fcBtns').innerHTML = '<button id="fcNo">✗ Didn\'t know (1)</button><button id="fcYes" class="on">✓ Knew it (2)</button>';
+    document.getElementById('fcNo').onclick = () => grade(false); document.getElementById('fcYes').onclick = () => grade(true); }
+  function grade(ok) { const n = deck[di].n; if (ok) { stats.y++; setM(n.id, Math.min(2, (M[n.id] || 0) + 1)); } else { stats.n++; setM(n.id, 1); } renderLegend(); di++; showCard(); }
+  document.getElementById('fc').onclick = reveal;
+  document.getElementById('fcWeak').onchange = buildDeck;
+  document.getElementById('btnCards').onclick = () => { ov.classList.add('open'); buildDeck(); };
+  addEventListener('keydown', e => { if (!ov.classList.contains('open')) return; const shown = document.getElementById('fc').classList.contains('show');
+    if (e.key === ' ') { e.preventDefault(); reveal(); } if (shown && e.key === '1') grade(false); if (shown && e.key === '2') grade(true); });
+
+  // ---------- essays ----------
+  const ovE = document.getElementById('ovEssay');
+  document.getElementById('essayList').innerHTML = ESSAYS.map((es, i) => `<div class="essay"><div class="eq">${i + 1}. ${es.q}</div><div class="eo"><div class="sec">Model outline</div><ol>${es.o.map(o => `<li>${o}</li>`).join('')}</ol><div class="sec">Revise</div><div class="chips">${es.n.map(id => chip(byId[id])).join('')}</div></div></div>`).join('');
+  ovE.querySelectorAll('.eq').forEach(q => q.onclick = () => q.parentElement.classList.toggle('show'));
+  ovE.querySelectorAll('.chip').forEach(c => c.onclick = () => { ovE.classList.remove('open'); openNode(byId[c.dataset.id]); });
+  document.getElementById('btnEssay').onclick = () => ovE.classList.add('open');
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.overlay').classList.remove('open'));
+  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+  renderLegend(); updateProgress(); fit(); Object.assign(cam, camT);
+  requestAnimationFrame(draw);
+  window.__app = { NODES, byId, cam, openNode };
+})();
+</script>
+</body>
+</html>

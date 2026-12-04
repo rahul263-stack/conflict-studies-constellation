@@ -1,0 +1,5 @@
+# Publish only the study site — keep lecture files private
+*
+!.gitignore
+!index.html
+!README.md
